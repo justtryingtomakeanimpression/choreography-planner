@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Choreography Planner — Nico Sieber</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+/* ── RESET & BASE ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  background: #fff;
+  color: #0a0a0a;
+  user-select: none;
+}
+
+/* ── CSS VARIABLES ────────────────────────────────────────── */
+:root {
+  --bg:        #ffffff;
+  --ink:       #0a0a0a;
+  --soft:      #f4f4f0;
+  --soft2:     #eaeae4;
+  --muted:     #6b6b6b;
+  --line:      #0a0a0a;
+  --accent:    #d94a3d;
+  --gray-d:    #b0b0b0;
+  --sidebar-w: 240px;
+  --roster-w:  220px;
+  --topbar-h:  52px;
+  --bottombar-h: 72px;
+}
+
+/* ── LAYOUT GRID ──────────────────────────────────────────── */
+#app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr var(--roster-w);
+  grid-template-rows: var(--topbar-h) 1fr var(--bottombar-h);
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ── TOP BAR ──────────────────────────────────────────────── */
+#topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  border-bottom: 2px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 12px;
+  background: var(--bg);
+  z-index: 40;
+}
+
+.credit {
+  border: 1.5px solid var(--ink);
+  padding: 5px 10px;
+  background: var(--soft);
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+.credit .t { font-family: 'Fraunces', serif; font-weight: 800; font-size: 13px; letter-spacing: -0.02em; }
+.credit .s { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+.topbar-mid { display: flex; gap: 6px; align-items: center; flex: 1; justify-content: center; }
+.topbar-right { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+/* ── BUTTONS ──────────────────────────────────────────────── */
+.btn {
+  height: 30px;
+  padding: 0 11px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background .1s, color .1s;
+}
+.btn:hover { background: var(--ink); color: var(--bg); }
+.btn.on  { background: var(--ink); color: var(--bg); }
+.btn.sq  { width: 30px; padding: 0; justify-content: center; }
+.btn.acc { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.acc:hover { background: var(--bg); color: var(--accent); }
+.btn:disabled { opacity: .3; pointer-events: none; }
+
+/* ── LEFT SIDEBAR ─────────────────────────────────────────── */
+#sidebar-left {
+  grid-column: 1;
+  grid-row: 2;
+  border-right: 2px solid var(--ink);
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sb-section {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1.5px solid var(--ink);
+  min-height: 0;
+}
+.sb-section.grow { flex: 1; overflow: hidden; }
+
+.sb-head {
+  padding: 10px 12px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.sb-head h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.sb-count { font-size: 9px; color: var(--muted); }
+
+.sb-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 0 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sb-list::-webkit-scrollbar { width: 5px; }
+.sb-list::-webkit-scrollbar-thumb { background: var(--ink); }
+
+.list-item {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  cursor: pointer;
+  transition: background .1s;
+  min-height: 30px;
+}
+.list-item:hover { background: var(--soft2); }
+.list-item.active { background: var(--ink); color: var(--bg); }
+
+.list-item input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: inherit;
+  padding: 0 8px;
+  min-width: 0;
+  cursor: text;
+}
+
+.list-item .del-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 7px;
+  font-size: 13px;
+  opacity: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.list-item:hover .del-btn,
+.list-item.active .del-btn { opacity: .55; }
+.list-item .del-btn:hover { opacity: 1 !important; }
+
+.add-row {
+  padding: 0 8px 8px;
+  flex-shrink: 0;
+}
+.add-row button {
+  width: 100%;
+  height: 26px;
+  border: 1.5px dashed var(--ink);
+  background: transparent;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--muted);
+  transition: all .1s;
+}
+.add-row button:hover { background: var(--ink); color: var(--bg); border-style: solid; }
+.add-row button:disabled { opacity: .3; pointer-events: none; }
+
+/* ── STAGE CONTAINER ──────────────────────────────────────── */
+#stage-container {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  overflow: hidden;
+  background: #fafafa;
+  background-image: radial-gradient(circle, rgba(0,0,0,.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Split mode */
+#stage-container.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.split-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.split-pane + .split-pane { border-left: 2px solid var(--ink); }
+.split-label {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 12px;
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+  opacity: .6;
+}
+
+/* SVG stage wrapper — always fills its container proportionally */
+.stage-svg-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── RIGHT SIDEBAR — ROSTER ───────────────────────────────── */
+#sidebar-right {
+  grid-column: 3;
+  grid-row: 2;
+  border-left: 2px solid var(--ink);
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.roster-head {
+  padding: 10px 12px 6px;
+  border-bottom: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+.roster-head h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.roster-tip {
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.roster-grid {
+  overflow-y: auto;
+  flex: 1;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  align-content: start;
+}
+.roster-grid::-webkit-scrollbar { width: 5px; }
+.roster-grid::-webkit-scrollbar-thumb { background: var(--ink); }
+
+.r-card {
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px 4px;
+  gap: 4px;
+  cursor: grab;
+  transition: transform .1s, box-shadow .1s;
+  position: relative;
+}
+.r-card:hover { transform: translateY(-1px); box-shadow: 2px 2px 0 var(--ink); }
+.r-card.on-stage { opacity: .3; cursor: default; }
+.r-card.on-stage:hover { transform: none; box-shadow: none; }
+
+/* Color dot — top right */
+.r-color-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.r-card.is-triangle .r-color-dot { cursor: not-allowed; }
+
+/* Name input — MORE VISIBLE */
+.r-name {
+  width: 100%;
+  background: var(--soft);
+  border: 1.5px solid var(--ink);
+  outline: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  text-align: center;
+  padding: 3px 2px;
+  color: var(--ink);
+  cursor: text;
+}
+.r-name:focus { background: #fff; border-color: var(--accent); }
+
+/* ── BOTTOM BAR ───────────────────────────────────────────── */
+#bottombar {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  border-top: 2px solid var(--ink);
+  background: var(--soft);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+}
+
+.status-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  padding: 4px 10px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gray-d); }
+.dot.saved   { background: #4caf50; }
+.dot.unsaved { background: var(--accent); }
+
+.formation-info { font-size: 9px; color: var(--muted); }
+
+/* Playback */
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.play-btn {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .15s;
+}
+.play-btn:hover { transform: scale(1.06); }
+
+.speed-group {
+  display: flex;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  overflow: hidden;
+}
+.spd {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--ink);
+  padding: 0 8px;
+  height: 26px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  cursor: pointer;
+  transition: all .1s;
+}
+.spd:last-child { border-right: none; }
+.spd.on { background: var(--ink); color: #fff; }
+
+/* Zoom */
+.zoom-area {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  padding: 5px 12px;
+}
+.zoom-area label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+#zoom-slider {
+  width: 90px;
+  -webkit-appearance: none; appearance: none;
+  height: 2px;
+  background: var(--ink);
+  outline: none;
+}
+#zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  cursor: pointer;
+}
+.zoom-val { font-size: 9px; min-width: 28px; }
+
+/* ── DRAG GHOST ───────────────────────────────────────────── */
+#drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  width: 34px; height: 34px;
+  opacity: .75;
+  display: none;
+}
+
+/* ── CONTEXT MENU ─────────────────────────────────────────── */
+.ctx-menu {
+  position: fixed;
+  background: var(--bg);
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  z-index: 500;
+  min-width: 170px;
+  padding: 4px 0;
+}
+.ctx-item {
+  padding: 7px 14px;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctx-item:hover { background: var(--soft); }
+.ctx-sep { border-top: 1px solid var(--soft2); margin: 3px 0; }
+.ctx-label { padding: 5px 14px 2px; font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+
+/* ── COLOR PICKER POPUP ───────────────────────────────────── */
+.cpop {
+  position: fixed;
+  background: var(--bg);
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  z-index: 600;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  width: 140px;
+}
+.cswatch {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+  transition: transform .1s;
+}
+.cswatch:hover { transform: scale(1.2); }
+
+/* ── INLINE NAME EDITOR (right-click on stage dancer) ──────── */
+.stage-name-editor {
+  position: fixed;
+  z-index: 700;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+}
+.stage-name-editor label { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.stage-name-editor input {
+  border: 1.5px solid var(--ink);
+  padding: 6px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  outline: none;
+  width: 100%;
+  background: var(--soft);
+}
+.stage-name-editor input:focus { background: #fff; }
+.stage-name-editor .row { display: flex; gap: 6px; }
+.stage-name-editor .row button { flex: 1; }
+
+/* ── TOAST ────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 8px 18px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--accent);
+  z-index: 800;
+  animation: tin .25s ease, tout .25s ease 2.5s forwards;
+}
+@keyframes tin  { from{opacity:0;transform:translateX(-50%) translateY(16px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+@keyframes tout { to  {opacity:0;transform:translateX(-50%) translateY(16px)} }
+
+/* ── MODAL ────────────────────────────────────────────────── */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.35);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 900;
+}
+.modal {
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 24px;
+  min-width: 360px;
+  max-width: 480px;
+}
+.modal h2 { font-family: 'Fraunces', serif; font-weight: 800; font-size: 20px; letter-spacing: -.02em; margin-bottom: 10px; }
+.modal p  { font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.modal-opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.modal-opt {
+  border: 1.5px solid var(--ink);
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all .1s;
+}
+.modal-opt:hover { background: var(--soft); }
+.modal-opt.on  { background: var(--ink); color: #fff; }
+.modal-opt strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.modal-opt span   { font-size: 10px; opacity: .7; }
+.modal-row { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ── SVG STAGE ELEMENTS ───────────────────────────────────── */
+.stage-bg { fill: #ffffff; stroke: #000; stroke-width: 2.5; }
+.audience-line { stroke: #000; stroke-width: 1.5; }
+.audience-text {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: .4em;
+  fill: #888;
+  text-anchor: middle;
+}
+
+/* Dancer SVG */
+.d-circle { stroke: #000; stroke-width: 2.2; }
+.d-triangle { stroke: #000; stroke-width: 2.2; stroke-linejoin: round; }
+.d-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.d-text.warn { fill: #d94a3d; }
+
+/* Transition lines */
+.t-line {
+  fill: none;
+  stroke-width: 1.8;
+  opacity: .65;
+  cursor: pointer;
+}
+.t-line.curved { stroke-dasharray: none; }
+.t-line:hover  { opacity: 1; stroke-width: 2.5; }
+
+.t-arrow { stroke-width: 1.5; fill: none; opacity: .65; }
+
+/* ── BACKUP WARNING BANNER ────────────────────────────────── */
+#backup-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+  padding: 10px 16px;
+  font-size: 11px;
+  letter-spacing: .05em;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-bottom: 2px solid #000;
+}
+#backup-banner button {
+  background: #fff;
+  color: var(--accent);
+  border: 1.5px solid #fff;
+  padding: 4px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+  letter-spacing: .06em;
+}
+#backup-banner button:hover { background: transparent; color: #fff; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- TOP BAR -->
+  <header id="topbar">
+    <div class="credit">
+      <div class="t">Choreography Planner</div>
+      <div class="s">Made by Nico Sieber with Claude</div>
+    </div>
+    <div class="topbar-mid">
+      <button class="btn sq" id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+      <button class="btn sq" id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+      <button class="btn"    id="btn-dup"  title="Duplicate formation (Ctrl+D)">⎘ Duplicate</button>
+      <button class="btn"    id="btn-split" title="Split screen comparison">◫ Split</button>
+      <button class="btn"    id="btn-trans" title="Toggle transition lines">⤳ Transitions</button>
+    </div>
+    <div class="topbar-right">
+      <button class="btn"     id="btn-xsong"  title="Copy last formation of previous song → first formation of this song">⇥ Cross-Song</button>
+      <button class="btn"     id="btn-backup" title="Export JSON backup">📦 Backup</button>
+      <button class="btn"     id="btn-import" title="Import JSON backup">📂 Restore</button>
+      <input type="file" id="file-input" accept=".json" style="display:none"/>
+      <button class="btn"     id="btn-save">💾 Save</button>
+      <button class="btn acc" id="btn-share">↗ Share</button>
+    </div>
+  </header>
+
+  <!-- LEFT SIDEBAR -->
+  <aside id="sidebar-left">
+    <!-- Songs -->
+    <div class="sb-section" style="max-height:45%">
+      <div class="sb-head">
+        <h3>Songs</h3>
+        <span class="sb-count" id="song-count"></span>
+      </div>
+      <div class="sb-list" id="song-list"></div>
+      <div class="add-row"><button id="btn-add-song">+ Add Song</button></div>
+    </div>
+    <!-- Formations -->
+    <div class="sb-section grow">
+      <div class="sb-head">
+        <h3>Formations</h3>
+        <span class="sb-count" id="form-count"></span>
+      </div>
+      <div class="sb-list" id="form-list"></div>
+      <div class="add-row"><button id="btn-add-form">+ Add Formation</button></div>
+    </div>
+  </aside>
+
+  <!-- STAGE -->
+  <main id="stage-container"></main>
+
+  <!-- RIGHT SIDEBAR — Roster -->
+  <aside id="sidebar-right">
+    <div class="roster-head">
+      <h3>Dancer Roster</h3>
+      <div class="roster-tip">Drag onto stage. Right-click on stage to edit name. Drag off stage to deactivate.</div>
+    </div>
+    <div class="roster-grid" id="roster-grid"></div>
+  </aside>
+
+  <!-- BOTTOM BAR -->
+  <footer id="bottombar">
+    <div class="status-area">
+      <div class="status-pill">
+        <span class="dot" id="save-dot"></span>
+        <span id="save-txt">Loading…</span>
+      </div>
+      <span class="formation-info" id="form-info"></span>
+    </div>
+
+    <div class="playback">
+      <button class="btn sq" id="btn-prev">◄</button>
+      <button class="play-btn" id="btn-play">▶</button>
+      <button class="btn sq" id="btn-next">►</button>
+      <div class="speed-group">
+        <button class="spd" data-s="0.5">0.5×</button>
+        <button class="spd on" data-s="1">1×</button>
+        <button class="spd" data-s="1.5">1.5×</button>
+        <button class="spd" data-s="2">2×</button>
+      </div>
+    </div>
+
+    <div class="zoom-area">
+      <label>Zoom</label>
+      <input type="range" id="zoom-slider" min="40" max="160" value="100"/>
+      <span class="zoom-val" id="zoom-val">100%</span>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Drag ghost -->
+<div id="drag-ghost"></div>
+
+<script>
+/* ============================================================
+   CHOREOGRAPHY PLANNER  — full rebuild
+   Fixes: smooth animation, name editing, straight lines,
+          6 formations, right-click line toggle
+   ============================================================ */
+
+/* ── CONSTANTS ─────────────────────────────────────────────── */
+const STORAGE_KEY   = 'nico-choreo-v2';
+const MAX_SONGS     = 10;
+const MAX_FORMS     = 6;
+const MAX_DANCERS   = 16;
+const STAGE_W       = 900;   // logical units (3:1 ratio)
+const STAGE_H       = 300;
+const PAD           = 50;    // SVG padding around stage
+const DR            = 16;    // dancer radius in logical units
+const LONG_DIST     = 180;   // threshold for "warning" red initials
+const ANIM_MS       = 2000;  // transition animation duration
+const HOLD_MS       = 2000;  // hold time per formation during playback
+
+const PASTEL = [
+  '#aecde0','#b8d8b8','#f5e6a3','#c8d9f0',
+  '#c5e0c5','#f0dc9a','#9ec1d9','#a8ccac',
+  '#ead693','#b8d4e8','#c0dcc0','#f0e0a0',
+  '#a8c4dc','#b0d0b0','#ecd88a',
+];
+const TRI_COLOR = '#d94a3d';
+
+/* ── STATE ─────────────────────────────────────────────────── */
+let S = null;   // main state
+let U = {       // UI state (not persisted)
+  zoom: 100,
+  playing: false,
+  speed: 1,
+  showTrans: false,
+  splitMode: false,
+  splitFormId: null,
+  history: [],
+  future: [],
+  drag: null,
+  playTimer: null,
+  playIdx: 0,
+  // Animation
+  animating: false,
+  animStart: null,
+  animFrom: null,  // positions snapshot
+  animTo: null,
+  animRaf: null,
+  // Curved lines: set of "dancerId" keys where the line is curved
+  curvedLines: new Set(),
+};
+
+function mkId() {
+  return '_' + Math.random().toString(36).slice(2,9) + Date.now().toString(36);
+}
+function mkFormation(name) {
+  return { id: mkId(), name: name || 'Formation', positions: {} };
+}
+function mkSong(name, n) {
+  return { id: mkId(), name: name || ('Song ' + n), formations: [mkFormation('Opening')] };
+}
+function defaultState() {
+  const dancers = Array.from({length:16}, (_,i) => ({
+    id: 'dancer-' + i,
+    name: 'Dancer ' + String.fromCharCode(65+i),
+    initials: String.fromCharCode(65+i),
+    color: i===0 ? TRI_COLOR : PASTEL[(i-1) % PASTEL.length],
+    isTriangle: i===0,
+  }));
+  return {
+    dancers,
+    songs: [mkSong('Song 1',1)],
+    activeSongId: null,
+    activeFormId: null,
+  };
+}
+
+/* ── PERSISTENCE ───────────────────────────────────────────── */
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+    setSaved(true);
+    toast('Saved ✓');
+  } catch(e) { toast('Save failed'); }
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.dancers && p.songs) { S = p; return; }
+    }
+  } catch(e) {}
+  S = defaultState();
+}
+function setSaved(v) {
+  document.getElementById('save-dot').className = 'dot ' + (v ? 'saved' : 'unsaved');
+  document.getElementById('save-txt').textContent = v ? 'All saved' : 'Unsaved changes';
+}
+function markUnsaved() { setSaved(false); }
+
+let autoSaveTimer = null;
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(saveState, 5*60*1000);
+}
+window.addEventListener('beforeunload', () => { if(document.getElementById('save-dot').classList.contains('unsaved')) saveState(); });
+
+/* ── HISTORY ───────────────────────────────────────────────── */
+function snapshot() {
+  U.history.push(JSON.stringify(S));
+  if (U.history.length > 6) U.history.shift();
+  U.future = [];
+  refreshUndoRedo();
+  bumpChangeCounter();
+}
+function undo() {
+  if (U.history.length < 2) return;
+  U.future.push(U.history.pop());
+  S = JSON.parse(U.history[U.history.length-1]);
+  markUnsaved(); render();
+  refreshUndoRedo();
+}
+function redo() {
+  if (!U.future.length) return;
+  const n = U.future.pop();
+  U.history.push(n);
+  S = JSON.parse(n);
+  markUnsaved(); render();
+  refreshUndoRedo();
+}
+function refreshUndoRedo() {
+  document.getElementById('btn-undo').disabled = U.history.length < 2;
+  document.getElementById('btn-redo').disabled = !U.future.length;
+}
+
+/* ── HELPERS ───────────────────────────────────────────────── */
+function getSong()      { return S.songs.find(s=>s.id===S.activeSongId); }
+function getForm()      { return getSong()?.formations.find(f=>f.id===S.activeFormId); }
+function getPrevForm()  {
+  const song=getSong(); if(!song) return null;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  return i>0 ? song.formations[i-1] : null;
+}
+function escape(s) {
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function darken(hex, amt=.28) {
+  const c=hex.replace('#','');
+  const r=parseInt(c.slice(0,2),16), g=parseInt(c.slice(2,4),16), b=parseInt(c.slice(4,6),16);
+  return `rgb(${Math.max(0,r*(1-amt)|0)},${Math.max(0,g*(1-amt)|0)},${Math.max(0,b*(1-amt)|0)})`;
+}
+function dist(a,b) { const dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+
+/* ── ZOOM / SVG SCALING ────────────────────────────────────── */
+function zoom()      { return U.zoom/100; }
+function svgW()      { return (STAGE_W + PAD*2) * zoom(); }
+function svgH()      { return (STAGE_H + PAD*2) * zoom(); }
+function toSvgX(lx) { return (PAD + lx) * zoom(); }
+function toSvgY(ly) { return (PAD + ly) * zoom(); }
+function fromSvgX(sx, rect) { return sx/zoom() - PAD; } // relative to SVG top-left
+
+/* stage drop area in screen coords */
+function stageScreenRect() {
+  const svg = document.querySelector('.stage-svg');
+  if (!svg) return null;
+  const sr = svg.getBoundingClientRect();
+  return {
+    left:  sr.left  + PAD * zoom(),
+    top:   sr.top   + PAD * zoom(),
+    right: sr.left  + (PAD + STAGE_W) * zoom(),
+    bottom:sr.top   + (PAD + STAGE_H) * zoom(),
+  };
+}
+function isOverStage(cx, cy) {
+  const r = stageScreenRect(); if(!r) return false;
+  return cx>=r.left && cx<=r.right && cy>=r.top && cy<=r.bottom;
+}
+function screenToLocal(cx, cy) {
+  const svg = document.querySelector('.stage-svg');
+  const sr = svg.getBoundingClientRect();
+  const lx = (cx - sr.left) / zoom() - PAD;
+  const ly = (cy - sr.top)  / zoom() - PAD;
+  return {
+    x: Math.max(DR, Math.min(STAGE_W-DR, lx)),
+    y: Math.max(DR, Math.min(STAGE_H-DR, ly)),
+  };
+}
+
+/* ── RENDER ────────────────────────────────────────────────── */
+function render() {
+  renderSongs();
+  renderFormations();
+  renderRoster();
+  renderStageArea();
+  renderInfo();
+}
+
+/* Songs list */
+function renderSongs() {
+  const list = document.getElementById('song-list');
+  list.innerHTML = '';
+  S.songs.forEach(song => {
+    const div = document.createElement('div');
+    div.className = 'list-item' + (song.id===S.activeSongId?' active':'');
+    div.innerHTML = `<input type="text" value="${escape(song.name)}" /><button class="del-btn" title="Delete song">✕</button>`;
+    div.addEventListener('click', e => { if(e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON') selectSong(song.id); });
+    div.querySelector('input').addEventListener('click', e=>e.stopPropagation());
+    div.querySelector('input').addEventListener('change', e => {
+      song.name = e.target.value||'Untitled';
+      snapshot(); markUnsaved();
+    });
+    div.querySelector('.del-btn').addEventListener('click', e => { e.stopPropagation(); deleteSong(song.id); });
+    list.appendChild(div);
+  });
+  document.getElementById('song-count').textContent = S.songs.length+'/'+MAX_SONGS;
+  document.getElementById('btn-add-song').disabled = S.songs.length>=MAX_SONGS;
+}
+
+/* Formations list */
+function renderFormations() {
+  const list = document.getElementById('form-list');
+  list.innerHTML = '';
+  const song = getSong();
+  if (!song) { list.innerHTML='<div style="padding:8px;font-size:10px;color:var(--muted)">Select a song</div>'; return; }
+  song.formations.forEach(form => {
+    const div = document.createElement('div');
+    div.className = 'list-item' + (form.id===S.activeFormId?' active':'');
+    div.innerHTML = `<input type="text" value="${escape(form.name)}" /><button class="del-btn" title="Delete formation">✕</button>`;
+    div.addEventListener('click', e => { if(e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON') selectForm(form.id); });
+    div.querySelector('input').addEventListener('click', e=>e.stopPropagation());
+    div.querySelector('input').addEventListener('change', e => {
+      form.name = e.target.value||'Untitled';
+      snapshot(); markUnsaved(); renderFormations(); renderInfo();
+    });
+    div.querySelector('.del-btn').addEventListener('click', e => { e.stopPropagation(); deleteForm(form.id); });
+
+    // In split mode, clicking a formation item also sets it as the split target
+    if (U.splitMode && form.id !== S.activeFormId) {
+      div.title = 'Click to set as split comparison';
+    }
+    if (U.splitMode) {
+      div.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        U.splitFormId = form.id;
+        renderStageArea();
+      });
+    }
+    list.appendChild(div);
+  });
+  document.getElementById('form-count').textContent = song.formations.length+'/'+MAX_FORMS;
+  document.getElementById('btn-add-form').disabled = song.formations.length>=MAX_FORMS;
+}
+
+/* Roster */
+function renderRoster() {
+  const grid = document.getElementById('roster-grid');
+  grid.innerHTML = '';
+  const form = getForm();
+  S.dancers.forEach(dancer => {
+    const onStage = !!(form && form.positions[dancer.id]);
+    const col = onStage ? dancer.color : 'var(--gray-d)';
+
+    const card = document.createElement('div');
+    card.className = 'r-card' + (onStage?' on-stage':'') + (dancer.isTriangle?' is-triangle':'');
+    card.dataset.did = dancer.id;
+
+    const shapeHtml = dancerShapeSvg(dancer, col, 32, false);
+    card.innerHTML = `
+      <div class="r-color-dot" style="background:${dancer.color}" title="${dancer.isTriangle?'Triangle is always red':'Change color'}"></div>
+      ${shapeHtml}
+      <input class="r-name" type="text" value="${escape(dancer.name)}" title="Edit dancer name" />
+    `;
+
+    // Name change syncs to stage
+    card.querySelector('.r-name').addEventListener('change', e => {
+      updateDancerName(dancer.id, e.target.value);
+    });
+    card.querySelector('.r-name').addEventListener('mousedown', e => e.stopPropagation());
+
+    // Color dot
+    card.querySelector('.r-color-dot').addEventListener('click', e => {
+      e.stopPropagation();
+      if (dancer.isTriangle) return;
+      openColorPicker(dancer.id, e.target);
+    });
+
+    // Drag from roster (only if not on stage)
+    if (!onStage) {
+      card.addEventListener('mousedown', e => {
+        if (e.target.tagName==='INPUT') return;
+        if (e.target.classList.contains('r-color-dot')) return;
+        startRosterDrag(e, dancer.id);
+      });
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+function dancerShapeSvg(dancer, fill, size, warning) {
+  const r = size/2 - 2;
+  const cx = size/2, cy = size/2;
+  const textFill = warning ? TRI_COLOR : '#000';
+  if (dancer.isTriangle) {
+    const pts = `${cx},${cy-r} ${cx+r*.9},${cy+r*.7} ${cx-r*.9},${cy+r*.7}`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <polygon points="${pts}" fill="${fill}" class="d-triangle"/>
+      <text x="${cx}" y="${cy+4}" class="d-text" style="fill:${textFill}">${escape(dancer.initials)}</text>
+    </svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" class="d-circle"/>
+    <text x="${cx}" y="${cy}" class="d-text" style="fill:${textFill}">${escape(dancer.initials)}</text>
+  </svg>`;
+}
+
+/* ── STAGE RENDERING ─────────────────────────────────────────── */
+function renderStageArea() {
+  const container = document.getElementById('stage-container');
+  container.innerHTML = '';
+
+  if (U.splitMode) {
+    container.classList.add('split');
+    const formA = getForm();
+    const song  = getSong();
+    const formB = song?.formations.find(f=>f.id===U.splitFormId) || getPrevForm();
+
+    container.appendChild(makeSplitPane(formA, (formA?.name||'Current') + ' (current)', true));
+    container.appendChild(makeSplitPane(formB, formB ? formB.name : '— pick a formation (dbl-click) —', false));
+  } else {
+    container.classList.remove('split');
+    const wrap = document.createElement('div');
+    wrap.className = 'stage-svg-wrap';
+    wrap.appendChild(buildStageSvg(getForm(), true, null));
+    container.appendChild(wrap);
+  }
+}
+
+function makeSplitPane(form, label, interactive) {
+  const pane = document.createElement('div');
+  pane.className = 'split-pane';
+  const lbl = document.createElement('div');
+  lbl.className = 'split-label';
+  lbl.textContent = label;
+  const wrap = document.createElement('div');
+  wrap.className = 'stage-svg-wrap';
+  wrap.appendChild(buildStageSvg(form, interactive, null));
+  pane.appendChild(lbl);
+  pane.appendChild(wrap);
+  return pane;
+}
+
+/* Build a full SVG stage — can accept animated positions override */
+function buildStageSvg(form, interactive, animPositions) {
+  const z  = zoom();
+  const vW = (STAGE_W + PAD*2) * z;
+  const vH = (STAGE_H + PAD*2) * z;
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','stage-svg');
+  svg.setAttribute('viewBox',`0 0 ${vW} ${vH}`);
+  svg.style.width  = vW + 'px';
+  svg.style.height = vH + 'px';
+  svg.style.maxWidth  = '100%';
+  svg.style.maxHeight = '100%';
+
+  // Stage rectangle
+  const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+  rect.setAttribute('x',    PAD*z);
+  rect.setAttribute('y',    PAD*z);
+  rect.setAttribute('width', STAGE_W*z);
+  rect.setAttribute('height',STAGE_H*z);
+  rect.setAttribute('class','stage-bg');
+  svg.appendChild(rect);
+
+  // Audience label + line
+  const lineY = (PAD + STAGE_H + 16)*z;
+  const audLine = document.createElementNS('http://www.w3.org/2000/svg','line');
+  audLine.setAttribute('x1', PAD*z);
+  audLine.setAttribute('y1', lineY);
+  audLine.setAttribute('x2', (PAD+STAGE_W)*z);
+  audLine.setAttribute('y2', lineY);
+  audLine.setAttribute('class','audience-line');
+  svg.appendChild(audLine);
+
+  const audTxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+  audTxt.setAttribute('x',  (PAD + STAGE_W/2)*z);
+  audTxt.setAttribute('y',  (PAD + STAGE_H + 32)*z);
+  audTxt.setAttribute('class','audience-text');
+  audTxt.style.fontSize = (11*z)+'px';
+  audTxt.textContent = 'A U D I E N C E';
+  svg.appendChild(audTxt);
+
+  if (!form) return svg;
+
+  const positions = animPositions || form.positions;
+  const prev = interactive ? getPrevForm() : null;
+
+  // ── TRANSITION LINES ──────────────────────────────────────
+  if (U.showTrans && interactive && prev && !animPositions) {
+    Object.entries(form.positions).forEach(([did, pos]) => {
+      const prevPos = prev.positions[did];
+      if (!prevPos) return;
+      const dancer = S.dancers.find(d=>d.id===did);
+      if (!dancer) return;
+
+      const x1 = (PAD + prevPos.x)*z;
+      const y1 = (PAD + prevPos.y)*z;
+      const x2 = (PAD + pos.x)*z;
+      const y2 = (PAD + pos.y)*z;
+      if (Math.hypot(x2-x1,y2-y1)<4) return;
+
+      const isCurved = U.curvedLines.has(did + '|' + S.activeFormId);
+      const strokeCol = darken(dancer.color,.25);
+
+      const pathEl = document.createElementNS('http://www.w3.org/2000/svg','path');
+      pathEl.setAttribute('class','t-line' + (isCurved?' curved':''));
+      pathEl.setAttribute('stroke', strokeCol);
+
+      if (isCurved) {
+        // Curved: one bezier arc
+        const mx = (x1+x2)/2, my = (y1+y2)/2;
+        const dx = x2-x1, dy = y2-y1;
+        const len = Math.hypot(dx,dy);
+        const off = len * 0.35;
+        const cx = mx - (dy/len)*off;
+        const cy = my + (dx/len)*off;
+        pathEl.setAttribute('d',`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`);
+      } else {
+        // Straight line
+        pathEl.setAttribute('d',`M${x1},${y1} L${x2},${y2}`);
+      }
+
+      // Right-click on line to toggle curved
+      pathEl.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const key = did + '|' + S.activeFormId;
+        if (U.curvedLines.has(key)) U.curvedLines.delete(key);
+        else U.curvedLines.add(key);
+        renderStageArea();
+      });
+
+      svg.appendChild(pathEl);
+
+      // Arrowhead at end
+      const arrowLen = 8*z;
+      const angle = isCurved
+        ? (() => { // tangent at end of quadratic
+            const mx_ = (x1+(x2))/2, my_ = (y1+(y2))/2;
+            const dx_=x2-x1, dy_=y2-y1; const len_=Math.hypot(dx_,dy_);
+            const off_=len_*0.35;
+            const cx_=mx_ - (dy_/len_)*off_, cy_=my_ + (dx_/len_)*off_;
+            return Math.atan2(y2-cy_, x2-cx_);
+          })()
+        : Math.atan2(y2-y1, x2-x1);
+
+      const a1x = x2 - arrowLen*Math.cos(angle-0.4);
+      const a1y = y2 - arrowLen*Math.sin(angle-0.4);
+      const a2x = x2 - arrowLen*Math.cos(angle+0.4);
+      const a2y = y2 - arrowLen*Math.sin(angle+0.4);
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      arrow.setAttribute('points',`${a1x},${a1y} ${x2},${y2} ${a2x},${a2y}`);
+      arrow.setAttribute('class','t-arrow');
+      arrow.setAttribute('stroke', strokeCol);
+      arrow.style.pointerEvents = 'none';
+      svg.appendChild(arrow);
+    });
+  }
+
+  // ── DANCERS ────────────────────────────────────────────────
+  Object.entries(positions).forEach(([did, pos]) => {
+    if (!pos) return;
+    const dancer = S.dancers.find(d=>d.id===did);
+    if (!dancer) return;
+
+    const sx = (PAD + pos.x)*z;
+    const sy = (PAD + pos.y)*z;
+    const r  = DR * z;
+
+    // Warning: far from prev
+    let warning = false;
+    if (prev && prev.positions[did] && !animPositions) {
+      warning = dist(pos, prev.positions[did]) > LONG_DIST;
+    }
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor = interactive ? 'grab' : 'default';
+    g.dataset.did  = did;
+
+    if (dancer.isTriangle) {
+      const pts = [
+        [sx,            sy - r],
+        [sx + r*0.92,   sy + r*0.72],
+        [sx - r*0.92,   sy + r*0.72],
+      ].map(p=>p.join(',')).join(' ');
+      const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      poly.setAttribute('points', pts);
+      poly.setAttribute('fill',   dancer.color);
+      poly.setAttribute('class','d-triangle');
+      g.appendChild(poly);
+    } else {
+      const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      circle.setAttribute('cx', sx);
+      circle.setAttribute('cy', sy);
+      circle.setAttribute('r',  r);
+      circle.setAttribute('fill', dancer.color);
+      circle.setAttribute('class','d-circle');
+      g.appendChild(circle);
+    }
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', sx);
+    txt.setAttribute('y', dancer.isTriangle ? sy+r*.2 : sy);
+    txt.setAttribute('class','d-text' + (warning?' warn':''));
+    txt.style.fontSize = (11*z)+'px';
+    if (warning) txt.setAttribute('fill', TRI_COLOR);
+    txt.textContent = dancer.initials;
+    g.appendChild(txt);
+
+    if (interactive) {
+      g.addEventListener('mousedown', e => {
+        if (e.button!==0) return;
+        e.preventDefault();
+        startStageDrag(e, did);
+      });
+      g.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        openDancerCtxMenu(e, did);
+      });
+    }
+
+    svg.appendChild(g);
+  });
+
+  // Drop zone events (for roster drag)
+  if (interactive) {
+    svg.addEventListener('mousemove', onSvgMouseMove);
+    svg.addEventListener('mouseup',   onSvgMouseUp);
+  }
+
+  return svg;
+}
+
+/* ── DRAG: ROSTER → STAGE ───────────────────────────────────── */
+let rosterDragId = null;
+const ghost = document.getElementById('drag-ghost');
+
+function startRosterDrag(e, did) {
+  rosterDragId = did;
+  const dancer = S.dancers.find(d=>d.id===did);
+  ghost.innerHTML = dancerShapeSvg(dancer, dancer.color, 34, false);
+  ghost.style.display = 'block';
+  moveGhost(e.clientX, e.clientY);
+  document.addEventListener('mousemove', onRosterDragMove);
+  document.addEventListener('mouseup',   onRosterDragEnd);
+}
+function moveGhost(cx,cy) {
+  ghost.style.left = (cx-17)+'px';
+  ghost.style.top  = (cy-17)+'px';
+}
+function onRosterDragMove(e) { moveGhost(e.clientX,e.clientY); }
+function onRosterDragEnd(e) {
+  ghost.style.display='none';
+  document.removeEventListener('mousemove',onRosterDragMove);
+  document.removeEventListener('mouseup',  onRosterDragEnd);
+  if (!rosterDragId) return;
+  const did = rosterDragId;
+  rosterDragId = null;
+  if (!isOverStage(e.clientX,e.clientY)) return;
+  const form = getForm();
+  if (!form) return;
+  const pos = screenToLocal(e.clientX,e.clientY);
+  form.positions[did] = pos;
+  snapshot(); markUnsaved(); scheduleAutoSave();
+  render();
+}
+
+/* ── DRAG: STAGE DANCER ─────────────────────────────────────── */
+let stageDragId=null, stageDragMoved=false;
+
+function startStageDrag(e,did) {
+  stageDragId = did;
+  stageDragMoved = false;
+  document.addEventListener('mousemove',onStageDragMove);
+  document.addEventListener('mouseup',  onStageDragEnd);
+}
+function onStageDragMove(e) {
+  if (!stageDragId) return;
+  stageDragMoved = true;
+  const form = getForm();
+  if (!form) return;
+  const pos = screenToLocal(e.clientX,e.clientY);
+  form.positions[stageDragId] = pos;
+  // Re-render stage only (fast)
+  renderStageArea();
+}
+function onStageDragEnd(e) {
+  document.removeEventListener('mousemove',onStageDragMove);
+  document.removeEventListener('mouseup',  onStageDragEnd);
+  if (!stageDragId) return;
+  const did = stageDragId;
+  stageDragId = null;
+  if (!stageDragMoved) return;
+
+  // If dragged off stage → remove
+  if (!isOverStage(e.clientX,e.clientY)) {
+    const form = getForm();
+    if (form) delete form.positions[did];
+  }
+  snapshot(); markUnsaved(); scheduleAutoSave();
+  render();
+}
+
+// SVG self-events (do nothing extra — handled above)
+function onSvgMouseMove(){}
+function onSvgMouseUp(){}
+
+/* ── CONTEXT MENU ─────────────────────────────────────────────── */
+let ctxEl = null;
+function closeCtx() { ctxEl?.remove(); ctxEl=null; }
+document.addEventListener('click', closeCtx);
+document.addEventListener('contextmenu', closeCtx);
+
+function openDancerCtxMenu(e,did) {
+  closeCtx();
+  const dancer = S.dancers.find(d=>d.id===did);
+  if(!dancer) return;
+
+  const menu = document.createElement('div');
+  menu.className = 'ctx-menu';
+  menu.style.left = e.clientX+'px';
+  menu.style.top  = e.clientY+'px';
+
+  menu.innerHTML = `
+    <div class="ctx-label">${escape(dancer.name)}</div>
+    <div class="ctx-item" data-a="rename">✏️ Edit name</div>
+    ${!dancer.isTriangle ? '<div class="ctx-item" data-a="color">🎨 Change color</div>' : ''}
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" data-a="remove">🚫 Send to sideline</div>
+  `;
+
+  menu.addEventListener('click', ev => {
+    const a = ev.target.closest('[data-a]')?.dataset?.a;
+    if (!a) return;
+    closeCtx();
+    if (a==='rename')  openNameEditor(e, did);
+    if (a==='color')   { const dot = document.querySelector(`.r-card[data-did="${did}"] .r-color-dot`); if(dot) openColorPicker(did,dot); }
+    if (a==='remove')  { const f=getForm(); if(f){ delete f.positions[did]; snapshot(); markUnsaved(); render(); } }
+    ev.stopPropagation();
+  });
+
+  document.body.appendChild(menu);
+  ctxEl = menu;
+  setTimeout(()=>document.addEventListener('click',closeCtx,{once:true}),0);
+}
+
+/* ── NAME EDITOR (right-click on stage) ─────────────────────── */
+let nameEdEl = null;
+function closeNameEd() { nameEdEl?.remove(); nameEdEl=null; }
+
+function openNameEditor(e, did) {
+  closeNameEd();
+  const dancer = S.dancers.find(d=>d.id===did);
+  if (!dancer) return;
+
+  const box = document.createElement('div');
+  box.className = 'stage-name-editor';
+  box.style.left = Math.min(e.clientX, window.innerWidth-220)+'px';
+  box.style.top  = Math.min(e.clientY, window.innerHeight-140)+'px';
+
+  box.innerHTML = `
+    <label>Dancer Name</label>
+    <input type="text" value="${escape(dancer.name)}" id="ned-input" />
+    <div class="row">
+      <button class="btn" id="ned-cancel">Cancel</button>
+      <button class="btn on" id="ned-ok">Apply</button>
+    </div>
+  `;
+
+  const input = box.querySelector('#ned-input');
+  box.querySelector('#ned-cancel').addEventListener('click', closeNameEd);
+  box.querySelector('#ned-ok').addEventListener('click', () => {
+    updateDancerName(did, input.value);
+    closeNameEd();
+  });
+  input.addEventListener('keydown', ev => {
+    if (ev.key==='Enter') { updateDancerName(did, input.value); closeNameEd(); }
+    if (ev.key==='Escape') closeNameEd();
+    ev.stopPropagation();
+  });
+
+  document.body.appendChild(box);
+  nameEdEl = box;
+  input.focus(); input.select();
+  setTimeout(()=>document.addEventListener('click', e=>{
+    if(!nameEdEl?.contains(e.target)) closeNameEd();
+  },{once:true}),100);
+}
+
+function updateDancerName(did, name) {
+  const dancer = S.dancers.find(d=>d.id===did);
+  if(!dancer) return;
+  name = (name||'').trim() || dancer.name;
+  dancer.name = name;
+  dancer.initials = name.replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase() || name.charAt(0).toUpperCase();
+  snapshot(); markUnsaved(); render();
+}
+
+/* ── COLOR PICKER ─────────────────────────────────────────────── */
+let cpopEl = null;
+function closeCPop() { cpopEl?.remove(); cpopEl=null; }
+
+function openColorPicker(did, anchor) {
+  closeCPop();
+  const dancer = S.dancers.find(d=>d.id===did);
+  if(!dancer || dancer.isTriangle) return;
+
+  const pop = document.createElement('div');
+  pop.className = 'cpop';
+  const ar = anchor.getBoundingClientRect();
+  pop.style.left = ar.left+'px';
+  pop.style.top  = (ar.bottom+4)+'px';
+
+  PASTEL.forEach(col => {
+    const sw = document.createElement('div');
+    sw.className='cswatch';
+    sw.style.background=col;
+    sw.addEventListener('click', e => {
+      e.stopPropagation();
+      dancer.color=col;
+      snapshot(); markUnsaved(); render(); closeCPop();
+    });
+    pop.appendChild(sw);
+  });
+
+  document.body.appendChild(pop);
+  cpopEl=pop;
+  setTimeout(()=>document.addEventListener('click',closeCPop,{once:true}),0);
+}
+
+/* ── SONG / FORMATION ACTIONS ─────────────────────────────────── */
+function selectSong(id) {
+  if (S.activeSongId===id) return;
+  S.activeSongId=id;
+  const song=getSong();
+  S.activeFormId = song?.formations[0]?.id||null;
+  snapshot(); markUnsaved(); render();
+}
+function addSong() {
+  if(S.songs.length>=MAX_SONGS) return;
+  const s=mkSong('Song '+(S.songs.length+1));
+  S.songs.push(s);
+  S.activeSongId=s.id;
+  S.activeFormId=s.formations[0].id;
+  snapshot(); markUnsaved(); render();
+}
+function deleteSong(id) {
+  if(S.songs.length<=1){toast('Need at least 1 song');return;}
+  if(!confirm('Delete this song and all formations?')) return;
+  S.songs=S.songs.filter(s=>s.id!==id);
+  if(S.activeSongId===id){ S.activeSongId=S.songs[0].id; S.activeFormId=S.songs[0].formations[0]?.id||null; }
+  snapshot(); markUnsaved(); render();
+}
+function selectForm(id) {
+  S.activeFormId=id;
+  snapshot(); markUnsaved(); render();
+}
+function addForm() {
+  const song=getSong();
+  if(!song||song.formations.length>=MAX_FORMS) return;
+  const f=mkFormation('Formation '+(song.formations.length+1));
+  song.formations.push(f);
+  S.activeFormId=f.id;
+  snapshot(); markUnsaved(); render();
+}
+function dupForm() {
+  const song=getSong(), curr=getForm();
+  if(!song||!curr||song.formations.length>=MAX_FORMS){
+    if(song?.formations.length>=MAX_FORMS) toast('Max '+MAX_FORMS+' formations per song');
+    return;
+  }
+  const copy = { id:mkId(), name:curr.name+' copy', positions:JSON.parse(JSON.stringify(curr.positions)) };
+  const idx=song.formations.findIndex(f=>f.id===curr.id);
+  song.formations.splice(idx+1,0,copy);
+  S.activeFormId=copy.id;
+  snapshot(); markUnsaved(); render();
+  toast('Duplicated ✓');
+}
+function deleteForm(id) {
+  const song=getSong();
+  if(!song) return;
+  if(song.formations.length<=1){toast('Need at least 1 formation');return;}
+  if(!confirm('Delete this formation?')) return;
+  song.formations=song.formations.filter(f=>f.id!==id);
+  if(S.activeFormId===id) S.activeFormId=song.formations[0].id;
+  snapshot(); markUnsaved(); render();
+}
+
+/* ── NAVIGATION ─────────────────────────────────────────────── */
+function navPrev() {
+  const song=getSong(); if(!song) return;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  if(i>0) selectForm(song.formations[i-1].id);
+}
+function navNext() {
+  const song=getSong(); if(!song) return;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  if(i<song.formations.length-1) selectForm(song.formations[i+1].id);
+}
+
+/* ── PLAYBACK WITH ANIMATION ──────────────────────────────────── */
+function togglePlay() {
+  U.playing ? stopPlay() : startPlay();
+}
+function startPlay() {
+  U.playing=true;
+  document.getElementById('btn-play').textContent='⏸';
+  const song=getSong(); if(!song) return;
+  U.playIdx=Math.max(0,song.formations.findIndex(f=>f.id===S.activeFormId));
+  schedulePlayNext(true);
+}
+function stopPlay() {
+  U.playing=false;
+  document.getElementById('btn-play').textContent='▶';
+  clearTimeout(U.playTimer);
+  cancelAnimationFrame(U.animRaf);
+  U.animating=false;
+}
+function schedulePlayNext(immediate) {
+  clearTimeout(U.playTimer);
+  const delay = immediate ? 50 : (HOLD_MS / U.speed);
+  U.playTimer=setTimeout(()=>{
+    if(!U.playing) return;
+    const song=getSong(); if(!song) return;
+    const from=song.formations[U.playIdx];
+    U.playIdx=(U.playIdx+1)%song.formations.length;
+    const to=song.formations[U.playIdx];
+    // Select target formation (so list highlights correctly)
+    S.activeFormId=to.id;
+    renderFormations(); renderInfo();
+    // Animate
+    animateTransition(from.positions, to.positions, ()=>{
+      // Reveal final state
+      renderStageArea();
+      schedulePlayNext(false);
+    });
+  }, delay);
+}
+
+/* Smooth LERP animation between two position snapshots */
+function animateTransition(fromPos, toPos, onDone) {
+  cancelAnimationFrame(U.animRaf);
+  U.animating=true;
+  const dur = ANIM_MS / U.speed;
+  const start = performance.now();
+
+  // Merge all dancer IDs that appear in either formation
+  const allIds = new Set([...Object.keys(fromPos), ...Object.keys(toPos)]);
+
+  function frame(now) {
+    if(!U.playing) { U.animating=false; return; }
+    const t = Math.min(1, (now-start)/dur);
+    const ease = t<0.5 ? 2*t*t : -1+(4-2*t)*t; // ease in-out quad
+
+    // Build interpolated positions
+    const interp = {};
+    allIds.forEach(did => {
+      const a = fromPos[did];
+      const b = toPos[did];
+      if (a && b) {
+        interp[did] = { x: a.x + (b.x-a.x)*ease, y: a.y + (b.y-a.y)*ease };
+      } else if (b) {
+        // Dancer enters: fade in from same spot
+        interp[did] = { x: b.x, y: b.y };
+      }
+      // If only in fromPos: dancer leaves — skip (not drawn in target)
+    });
+
+    // Rebuild stage with interpolated positions
+    const container=document.getElementById('stage-container');
+    const wrap=container.querySelector('.stage-svg-wrap');
+    if(wrap) {
+      wrap.innerHTML='';
+      wrap.appendChild(buildStageSvg(getForm(), false, interp));
+    }
+
+    if(t<1) {
+      U.animRaf=requestAnimationFrame(frame);
+    } else {
+      U.animating=false;
+      onDone();
+    }
+  }
+  U.animRaf=requestAnimationFrame(frame);
+}
+
+function setSpeed(s) {
+  U.speed=s;
+  document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',parseFloat(b.dataset.s)===s));
+}
+
+/* ── STATUS INFO ────────────────────────────────────────────── */
+function renderInfo() {
+  const song=getSong(), form=getForm();
+  const el=document.getElementById('form-info');
+  if(!song||!form){el.textContent='';return;}
+  const idx=song.formations.findIndex(f=>f.id===form.id)+1;
+  const n=Object.keys(form.positions).length;
+  el.textContent=`${song.name} · ${form.name} (${idx}/${song.formations.length}) · ${n}/16 on stage`;
+}
+
+/* ── JSON BACKUP & RESTORE ──────────────────────────────────── */
+let changesSinceBackup = 0;
+const BACKUP_EVERY = 10; // auto-remind after 10 changes
+
+function exportBackup() {
+  const data = JSON.stringify({ version: 2, exported: new Date().toISOString(), state: S }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  a.download = `choreography-backup-${stamp}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  changesSinceBackup = 0;
+  hideBanner();
+  toast('Backup saved ✓');
+}
+
+function importBackup() {
+  document.getElementById('file-input').click();
+}
+
+function handleFileImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      const restored = parsed.state || parsed; // support both formats
+      if (!restored.dancers || !restored.songs) { toast('Invalid backup file'); return; }
+      if (!confirm('Restore from backup? This will replace your current data.')) return;
+      S = restored;
+      if (!S.activeSongId && S.songs[0]) S.activeSongId = S.songs[0].id;
+      const song = getSong();
+      if (!S.activeFormId && song?.formations[0]) S.activeFormId = song.formations[0].id;
+      saveState();
+      snapshot();
+      render();
+      toast('Restored from backup ✓');
+    } catch(err) {
+      toast('Could not read file — is it a valid backup?');
+    }
+  };
+  reader.readAsText(file);
+  // Reset so same file can be re-selected
+  e.target.value = '';
+}
+
+/* Show banner after N changes */
+function bumpChangeCounter() {
+  changesSinceBackup++;
+  if (changesSinceBackup >= BACKUP_EVERY) showBanner();
+}
+
+function showBanner() {
+  if (document.getElementById('backup-banner')) return;
+  const b = document.createElement('div');
+  b.id = 'backup-banner';
+  b.innerHTML = `⚠️ You have ${changesSinceBackup} unsaved changes — download a JSON backup to avoid losing work!
+    <button id="banner-backup">📦 Backup Now</button>
+    <button id="banner-dismiss" style="background:transparent;color:#fff;border-color:#fff;">Dismiss</button>`;
+  document.body.appendChild(b);
+  document.getElementById('banner-backup').addEventListener('click', exportBackup);
+  document.getElementById('banner-dismiss').addEventListener('click', hideBanner);
+}
+function hideBanner() {
+  document.getElementById('backup-banner')?.remove();
+}
+
+/* Check if localStorage works — warn user if not */
+function checkLocalStorage() {
+  try {
+    const test = '__ls_test__';
+    localStorage.setItem(test, '1');
+    localStorage.removeItem(test);
+  } catch(e) {
+    // localStorage broken — show permanent warning
+    const b = document.createElement('div');
+    b.id = 'backup-banner';
+    b.innerHTML = `⚠️ Browser storage is disabled for local files! Your work WON'T be saved automatically.
+      Use <strong>📦 Backup</strong> to save your work as a JSON file after every session.
+      <button id="banner-dismiss" style="background:transparent;color:#fff;border-color:#fff;">Got it</button>`;
+    document.body.appendChild(b);
+    document.getElementById('banner-dismiss').addEventListener('click', hideBanner);
+  }
+}
+
+/* ── CROSS-SONG DUPLICATE ───────────────────────────────────── */
+/* Copies the LAST formation of the PREVIOUS song
+   into the FIRST formation of the CURRENT song    */
+function crossSongDuplicate() {
+  const song = getSong();
+  if (!song) { toast('No song selected'); return; }
+
+  const songIdx = S.songs.findIndex(s => s.id === S.activeSongId);
+  if (songIdx <= 0) {
+    toast('This is the first song — no previous song to copy from');
+    return;
+  }
+
+  const prevSong = S.songs[songIdx - 1];
+  if (!prevSong.formations.length) { toast('Previous song has no formations'); return; }
+
+  const lastForm = prevSong.formations[prevSong.formations.length - 1];
+  const firstForm = song.formations[0];
+
+  if (!confirm(
+    `Copy positions from "${lastForm.name}" (${prevSong.name})\n` +
+    `→ into "${firstForm.name}" (${song.name})?\n\n` +
+    `This will overwrite the current positions in the first formation.`
+  )) return;
+
+  firstForm.positions = JSON.parse(JSON.stringify(lastForm.positions));
+  S.activeFormId = firstForm.id;
+  snapshot(); markUnsaved(); bumpChangeCounter();
+  render();
+  toast(`Copied from "${prevSong.name}" last formation ✓`);
+}
+
+/* ── SHARE / EXPORT ─────────────────────────────────────────── */
+function openShareModal() {
+  const bg=document.createElement('div');
+  bg.className='modal-bg';
+  bg.innerHTML=`
+    <div class="modal">
+      <h2>Share Planner</h2>
+      <p>Download a standalone HTML file. Open it in any browser — no internet needed.</p>
+      <div class="modal-opts">
+        <div class="modal-opt on" data-v="full">
+          <strong>With my data</strong>
+          <span>All songs, formations, and dancers included.</span>
+        </div>
+        <div class="modal-opt" data-v="empty">
+          <strong>Empty version</strong>
+          <span>Clean planner — recipient starts fresh.</span>
+        </div>
+      </div>
+      <div class="modal-row">
+        <button class="btn" id="m-cancel">Cancel</button>
+        <button class="btn acc" id="m-dl">↓ Download</button>
+      </div>
+    </div>
+  `;
+  let chosen='full';
+  bg.querySelectorAll('.modal-opt').forEach(opt=>{
+    opt.addEventListener('click',()=>{
+      bg.querySelectorAll('.modal-opt').forEach(o=>o.classList.remove('on'));
+      opt.classList.add('on');
+      chosen=opt.dataset.v;
+    });
+  });
+  bg.querySelector('#m-cancel').addEventListener('click',()=>bg.remove());
+  bg.querySelector('#m-dl').addEventListener('click',()=>{ doDownload(chosen); bg.remove(); });
+  document.body.appendChild(bg);
+}
+
+function doDownload(mode) {
+  let html = document.documentElement.outerHTML;
+  const inject = mode==='full'
+    ? `<script>try{localStorage.setItem('${STORAGE_KEY}',${JSON.stringify(JSON.stringify(S))});}catch(e){}<\/script>`
+    : `<script>try{localStorage.removeItem('${STORAGE_KEY}');}catch(e){}<\/script>`;
+  html = html.replace('</body>', inject+'</body>');
+  const blob = new Blob(['<!DOCTYPE html>\n'+html],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='choreography-'+(mode==='full'?'with-data':'empty')+'.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Downloaded ✓');
+}
+
+/* ── TOAST ──────────────────────────────────────────────────── */
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');
+  t.className='toast';
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3000);
+}
+
+/* ── INIT ────────────────────────────────────────────────────── */
+function init() {
+  checkLocalStorage();
+  loadState();
+  if (!S.activeSongId && S.songs[0]) S.activeSongId=S.songs[0].id;
+  const song=getSong();
+  if (!S.activeFormId && song?.formations[0]) S.activeFormId=song.formations[0].id;
+  if(U.splitFormId===null) {
+    const prev=getPrevForm();
+    if(prev) U.splitFormId=prev.id;
+  }
+
+  snapshot();
+  changesSinceBackup = 0; // reset counter — the snapshot above would have incremented it
+  refreshUndoRedo();
+  bindEvents();
+  render();
+  setSaved(true);
+}
+
+function bindEvents() {
+  document.getElementById('btn-undo').addEventListener('click',undo);
+  document.getElementById('btn-redo').addEventListener('click',redo);
+  document.getElementById('btn-dup').addEventListener('click',dupForm);
+  document.getElementById('btn-split').addEventListener('click',()=>{
+    U.splitMode=!U.splitMode;
+    document.getElementById('btn-split').classList.toggle('on',U.splitMode);
+    renderStageArea();
+  });
+  document.getElementById('btn-trans').addEventListener('click',()=>{
+    U.showTrans=!U.showTrans;
+    document.getElementById('btn-trans').classList.toggle('on',U.showTrans);
+    renderStageArea();
+  });
+  document.getElementById('btn-backup').addEventListener('click', exportBackup);
+  document.getElementById('btn-import').addEventListener('click', importBackup);
+  document.getElementById('file-input').addEventListener('change', handleFileImport);
+  document.getElementById('btn-xsong').addEventListener('click', crossSongDuplicate);
+  document.getElementById('btn-save').addEventListener('click',saveState);
+  document.getElementById('btn-share').addEventListener('click',openShareModal);
+  document.getElementById('btn-add-song').addEventListener('click',addSong);
+  document.getElementById('btn-add-form').addEventListener('click',addForm);
+  document.getElementById('btn-play').addEventListener('click',togglePlay);
+  document.getElementById('btn-prev').addEventListener('click',navPrev);
+  document.getElementById('btn-next').addEventListener('click',navNext);
+
+  document.querySelectorAll('.spd').forEach(b=>{
+    b.addEventListener('click',()=>setSpeed(parseFloat(b.dataset.s)));
+  });
+
+  const slider=document.getElementById('zoom-slider');
+  slider.addEventListener('input',()=>{
+    U.zoom=parseInt(slider.value);
+    document.getElementById('zoom-val').textContent=U.zoom+'%';
+    renderStageArea();
+  });
+
+  document.addEventListener('keydown',e=>{
+    if(['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+    if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey){e.preventDefault();undo();}
+    else if((e.ctrlKey||e.metaKey)&&(e.key==='y'||(e.key==='z'&&e.shiftKey))){e.preventDefault();redo();}
+    else if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveState();}
+    else if((e.ctrlKey||e.metaKey)&&e.key==='d'){e.preventDefault();dupForm();}
+    else if(e.key==='ArrowRight') navNext();
+    else if(e.key==='ArrowLeft')  navPrev();
+    else if(e.key===' '){e.preventDefault();togglePlay();}
+  });
+}
+
+init();
+</script>
+</body>
+</html>
