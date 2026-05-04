@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Choreography Planner — iPad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+/* ── RESET ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+body {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  background: #fff;
+  color: #0a0a0a;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root {
+  --bg:      #ffffff;
+  --ink:     #0a0a0a;
+  --soft:    #f4f4f0;
+  --soft2:   #eaeae4;
+  --muted:   #6b6b6b;
+  --accent:  #d94a3d;
+  --gray-d:  #b0b0b0;
+  --topbar-h:    60px;
+  --bottombar-h: 80px;
+  --panel-w:     300px;
+  --btn-h:       44px; /* finger-friendly minimum */
+}
+
+/* ── MAIN LAYOUT ───────────────────────────────────────────── */
+#app {
+  display: grid;
+  grid-template-rows: var(--topbar-h) 1fr var(--bottombar-h);
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ── TOP BAR ───────────────────────────────────────────────── */
+#topbar {
+  grid-row: 1;
+  border-bottom: 2px solid var(--ink);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 8px;
+  background: var(--bg);
+  z-index: 40;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+#topbar::-webkit-scrollbar { display: none; }
+
+.credit {
+  border: 1.5px solid var(--ink);
+  padding: 6px 10px;
+  background: var(--soft);
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+.credit .t { font-family: 'Fraunces', serif; font-weight: 800; font-size: 13px; letter-spacing: -0.02em; }
+.credit .s { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+.topbar-sep { width: 1.5px; height: 28px; background: var(--soft2); flex-shrink: 0; }
+
+/* ── BUTTONS ───────────────────────────────────────────────── */
+.btn {
+  height: var(--btn-h);
+  min-width: var(--btn-h);
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .1s, color .1s;
+}
+.btn:active { background: var(--ink); color: var(--bg); }
+.btn.on     { background: var(--ink); color: var(--bg); }
+.btn.acc    { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.acc:active { background: var(--bg); color: var(--accent); }
+.btn:disabled { opacity: .3; pointer-events: none; }
+.btn.sq { width: var(--btn-h); padding: 0; }
+
+/* ── STAGE AREA ────────────────────────────────────────────── */
+#stage-container {
+  grid-row: 2;
+  position: relative;
+  overflow: hidden;
+  background: #fafafa;
+  background-image: radial-gradient(circle, rgba(0,0,0,.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.stage-svg-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+/* Split mode */
+#stage-container.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.split-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+}
+.split-pane + .split-pane { border-left: 2px solid var(--ink); }
+.split-label {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 12px;
+  margin-bottom: 6px;
+  opacity: .6;
+}
+
+/* ── BOTTOM BAR ────────────────────────────────────────────── */
+#bottombar {
+  grid-row: 3;
+  border-top: 2px solid var(--ink);
+  background: var(--soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+#bottombar::-webkit-scrollbar { display: none; }
+
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.play-btn {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  flex-shrink: 0;
+}
+.play-btn:active { transform: scale(0.95); }
+
+.speed-group {
+  display: flex;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.spd {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--ink);
+  padding: 0 10px;
+  height: 38px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.spd:last-child { border-right: none; }
+.spd.on { background: var(--ink); color: #fff; }
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  padding: 6px 12px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gray-d); }
+.dot.saved   { background: #4caf50; }
+.dot.unsaved { background: var(--accent); }
+
+.form-info { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+/* ── SLIDE-IN PANELS ───────────────────────────────────────── */
+.panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.3);
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+.panel-overlay.show { opacity: 1; pointer-events: all; }
+
+.panel {
+  position: fixed;
+  top: 0; bottom: 0;
+  width: var(--panel-w);
+  background: var(--soft);
+  border: 2px solid var(--ink);
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform .25s cubic-bezier(.4,0,.2,1);
+}
+.panel.left  { left: 0;  transform: translateX(-100%); }
+.panel.right { right: 0; transform: translateX(100%); }
+.panel.left.open  { transform: translateX(0); }
+.panel.right.open { transform: translateX(0); }
+
+.panel-head {
+  padding: 16px 14px 10px;
+  border-bottom: 1.5px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.panel-head h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.panel-close {
+  width: 36px; height: 36px;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.panel-close:active { background: var(--ink); color: #fff; }
+
+.panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.panel-scroll::-webkit-scrollbar { width: 4px; }
+.panel-scroll::-webkit-scrollbar-thumb { background: var(--ink); }
+
+.panel-add {
+  padding: 10px;
+  border-top: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+.panel-add button {
+  width: 100%;
+  height: 42px;
+  border: 1.5px dashed var(--ink);
+  background: transparent;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--muted);
+  -webkit-tap-highlight-color: transparent;
+}
+.panel-add button:active { background: var(--ink); color: #fff; border-style: solid; }
+.panel-add button:disabled { opacity: .3; pointer-events: none; }
+
+/* List items */
+.list-item {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  cursor: pointer;
+  min-height: 46px;
+  -webkit-tap-highlight-color: transparent;
+}
+.list-item:active { background: var(--soft2); }
+.list-item.active { background: var(--ink); color: var(--bg); }
+
+.list-item input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: inherit;
+  padding: 0 12px;
+  min-width: 0;
+  height: 100%;
+}
+.list-item .del-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 12px;
+  font-size: 18px;
+  opacity: 0.4;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.list-item .del-btn:active { opacity: 1; }
+
+/* ── ROSTER GRID (inside right panel) ─────────────────────── */
+.roster-tip {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.5;
+  padding: 8px 14px;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  padding: 10px;
+  overflow-y: auto;
+  flex: 1;
+  -webkit-overflow-scrolling: touch;
+  align-content: start;
+}
+
+.r-card {
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px 6px;
+  gap: 5px;
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .1s;
+}
+.r-card:active { transform: scale(0.96); }
+.r-card.on-stage { opacity: .3; }
+
+.r-color-dot {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+}
+
+.r-name {
+  width: 100%;
+  background: var(--soft);
+  border: 1.5px solid var(--ink);
+  outline: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  text-align: center;
+  padding: 3px 2px;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.r-name:focus { background: #fff; border-color: var(--accent); }
+
+/* ── DRAG GHOST ────────────────────────────────────────────── */
+#drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  width: 44px; height: 44px;
+  opacity: .8;
+  display: none;
+  transform: translate(-50%, -50%);
+}
+
+/* ── LONG PRESS RIPPLE ─────────────────────────────────────── */
+.ripple {
+  position: fixed;
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple-grow .5s ease forwards;
+}
+@keyframes ripple-grow {
+  to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* ── CONTEXT MENU ──────────────────────────────────────────── */
+.ctx-menu {
+  position: fixed;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  z-index: 500;
+  min-width: 200px;
+  padding: 6px 0;
+}
+.ctx-item {
+  padding: 14px 18px;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+.ctx-item:active { background: var(--soft); }
+.ctx-sep { border-top: 1px solid var(--soft2); margin: 4px 0; }
+.ctx-label {
+  padding: 6px 18px 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+
+/* ── NAME EDITOR ───────────────────────────────────────────── */
+.name-editor {
+  position: fixed;
+  z-index: 700;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 240px;
+  max-width: 320px;
+}
+.name-editor label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.name-editor input {
+  border: 1.5px solid var(--ink);
+  padding: 10px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  outline: none;
+  width: 100%;
+  background: var(--soft);
+  border-radius: 0;
+  -webkit-appearance: none;
+}
+.name-editor input:focus { background: #fff; }
+.name-editor .row { display: flex; gap: 8px; }
+.name-editor .row .btn { flex: 1; height: 46px; }
+
+/* ── COLOR PICKER ──────────────────────────────────────────── */
+.cpop {
+  position: fixed;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  z-index: 600;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  width: 180px;
+}
+.cswatch {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cswatch:active { transform: scale(1.2); }
+
+/* ── TOAST ─────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 20px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--accent);
+  z-index: 800;
+  animation: tin .25s ease, tout .25s ease 2.5s forwards;
+  white-space: nowrap;
+}
+@keyframes tin  { from{opacity:0;transform:translateX(-50%) translateY(16px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+@keyframes tout { to  {opacity:0;transform:translateX(-50%) translateY(16px)} }
+
+/* ── MODAL ─────────────────────────────────────────────────── */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 900;
+  padding: 20px;
+}
+.modal {
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 24px;
+  width: 100%;
+  max-width: 440px;
+}
+.modal h2 {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -.02em;
+  margin-bottom: 10px;
+}
+.modal p { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.modal-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.modal-opt {
+  border: 1.5px solid var(--ink);
+  padding: 14px 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.modal-opt:active { background: var(--soft); }
+.modal-opt.on { background: var(--ink); color: #fff; }
+.modal-opt strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+.modal-opt span { font-size: 11px; opacity: .7; }
+.modal-row { display: flex; gap: 10px; justify-content: flex-end; }
+.modal-row .btn { height: 46px; }
+
+/* ── SVG STAGE ─────────────────────────────────────────────── */
+.stage-bg    { fill: #fff; stroke: #000; stroke-width: 2.5; }
+.audience-line { stroke: #000; stroke-width: 1.5; }
+.audience-text {
+  font-family: 'Fraunces', serif;
+  font-weight: 800;
+  letter-spacing: .4em;
+  fill: #888;
+  text-anchor: middle;
+}
+.d-circle   { stroke: #000; stroke-width: 2.2; }
+.d-triangle { stroke: #000; stroke-width: 2.2; stroke-linejoin: round; }
+.d-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.d-text.warn { fill: #d94a3d; }
+.t-line  { fill: none; stroke-width: 2; opacity: .65; cursor: pointer; }
+.t-line:hover { opacity: 1; stroke-width: 3; }
+.t-arrow { stroke-width: 1.5; fill: none; opacity: .65; }
+
+/* ── BACKUP BANNER ─────────────────────────────────────────── */
+#backup-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+  padding: 12px 16px;
+  font-size: 12px;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-bottom: 2px solid #000;
+  flex-wrap: wrap;
+}
+#backup-banner button {
+  background: #fff;
+  color: var(--accent);
+  border: 1.5px solid #fff;
+  padding: 6px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <header id="topbar">
+    <div class="credit">
+      <div class="t">Choreo Planner</div>
+      <div class="s">Nico Sieber × Claude</div>
+    </div>
+    <div class="topbar-sep"></div>
+
+    <!-- Panel toggles -->
+    <button class="btn" id="btn-songs">🎵 Songs</button>
+    <button class="btn" id="btn-roster">👥 Dancers</button>
+
+    <div class="topbar-sep"></div>
+
+    <button class="btn sq" id="btn-undo" title="Undo">↶</button>
+    <button class="btn sq" id="btn-redo" title="Redo">↷</button>
+    <button class="btn" id="btn-dup">⎘ Dup</button>
+    <button class="btn" id="btn-xsong" title="Copy last formation of prev song → first of this song">⇥ Cross</button>
+    <button class="btn" id="btn-split">◫ Split</button>
+    <button class="btn" id="btn-trans">⤳ Trans</button>
+
+    <div class="topbar-sep"></div>
+
+    <button class="btn" id="btn-backup">📦 Backup</button>
+    <button class="btn" id="btn-import">📂 Restore</button>
+    <input type="file" id="file-input" accept=".json" style="display:none"/>
+    <button class="btn" id="btn-save">💾 Save</button>
+    <button class="btn acc" id="btn-share">↗ Share</button>
+  </header>
+
+  <!-- STAGE -->
+  <main id="stage-container"></main>
+
+  <!-- BOTTOM BAR -->
+  <footer id="bottombar">
+    <div class="status-pill">
+      <span class="dot" id="save-dot"></span>
+      <span id="save-txt">Loading…</span>
+    </div>
+    <span class="form-info" id="form-info"></span>
+
+    <div class="playback">
+      <button class="btn sq" id="btn-prev">◄</button>
+      <button class="play-btn" id="btn-play">▶</button>
+      <button class="btn sq" id="btn-next">►</button>
+      <div class="speed-group">
+        <button class="spd" data-s="0.5">0.5×</button>
+        <button class="spd on" data-s="1">1×</button>
+        <button class="spd" data-s="1.5">1.5×</button>
+        <button class="spd" data-s="2">2×</button>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Panel overlay -->
+<div class="panel-overlay" id="panel-overlay"></div>
+
+<!-- LEFT PANEL — Songs & Formations -->
+<div class="panel left" id="panel-left">
+  <div class="panel-head">
+    <h3 id="panel-left-title">Songs</h3>
+    <button class="panel-close" id="panel-left-close">✕</button>
+  </div>
+  <div class="panel-scroll" id="panel-left-list"></div>
+  <div class="panel-add"><button id="panel-left-add">+</button></div>
+</div>
+
+<!-- RIGHT PANEL — Roster -->
+<div class="panel right" id="panel-right">
+  <div class="panel-head">
+    <h3>Dancer Roster</h3>
+    <button class="panel-close" id="panel-right-close">✕</button>
+  </div>
+  <div class="roster-tip">Tap a dancer to place on stage. Long-press on stage dancer to edit. Drag off stage to remove.</div>
+  <div class="roster-grid" id="roster-grid"></div>
+</div>
+
+<!-- Drag ghost -->
+<div id="drag-ghost"></div>
+
+<script>
+/* ============================================================
+   CHOREOGRAPHY PLANNER — iPad Touch Version
+   Touch drag-and-drop, long-press context menu,
+   slide-in panels, physical keyboard support
+   ============================================================ */
+
+const STORAGE_KEY = 'nico-choreo-ipad-v1';
+const MAX_SONGS   = 10;
+const MAX_FORMS   = 6;
+const STAGE_W     = 900;
+const STAGE_H     = 300;
+const PAD         = 45;
+const DR          = 20; // slightly bigger for touch
+const LONG_DIST   = 180;
+const ANIM_MS     = 2000;
+const HOLD_MS     = 2000;
+const LONG_PRESS_MS = 500;
+
+const PASTEL = [
+  '#aecde0','#b8d8b8','#f5e6a3','#c8d9f0',
+  '#c5e0c5','#f0dc9a','#9ec1d9','#a8ccac',
+  '#ead693','#b8d4e8','#c0dcc0','#f0e0a0',
+  '#a8c4dc','#b0d0b0','#ecd88a',
+];
+const TRI_COLOR = '#d94a3d';
+
+/* ── STATE ─────────────────────────────────────────────────── */
+let S = null;
+let U = {
+  zoom: 100,
+  playing: false,
+  speed: 1,
+  showTrans: false,
+  splitMode: false,
+  splitFormId: null,
+  history: [],
+  future: [],
+  playTimer: null,
+  playIdx: 0,
+  animating: false,
+  animRaf: null,
+  curvedLines: new Set(),
+  // Touch state
+  touch: null,       // active drag info
+  longPressTimer: null,
+  panelMode: null,   // 'songs' | 'formations' | null
+};
+
+/* ── HELPERS ───────────────────────────────────────────────── */
+function mkId() { return '_' + Math.random().toString(36).slice(2,9) + Date.now().toString(36); }
+function mkFormation(name) { return { id: mkId(), name: name || 'Formation', positions: {} }; }
+function mkSong(name) { return { id: mkId(), name: name || 'Song', formations: [mkFormation('Opening')] }; }
+function defaultState() {
+  const dancers = Array.from({length:16}, (_,i) => ({
+    id: 'dancer-' + i,
+    name: 'Dancer ' + String.fromCharCode(65+i),
+    initials: String.fromCharCode(65+i),
+    color: i===0 ? TRI_COLOR : PASTEL[(i-1) % PASTEL.length],
+    isTriangle: i===0,
+  }));
+  return { dancers, songs: [mkSong('Song 1')], activeSongId: null, activeFormId: null };
+}
+function getSong()     { return S.songs.find(s=>s.id===S.activeSongId); }
+function getForm()     { return getSong()?.formations.find(f=>f.id===S.activeFormId); }
+function getPrevForm() {
+  const song=getSong(); if(!song) return null;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  return i>0 ? song.formations[i-1] : null;
+}
+function escape(s) {
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function darken(hex, amt=.28) {
+  const c=hex.replace('#','');
+  const r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);
+  return `rgb(${Math.max(0,r*(1-amt)|0)},${Math.max(0,g*(1-amt)|0)},${Math.max(0,b*(1-amt)|0)})`;
+}
+function dist(a,b){ const dx=a.x-b.x,dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+function zoom() { return U.zoom/100; }
+
+/* Stage screen rect */
+function stageRect() {
+  const svg = document.querySelector('.stage-svg');
+  if (!svg) return null;
+  return svg.getBoundingClientRect();
+}
+function stageInner() {
+  const r = stageRect(); if(!r) return null;
+  const z = zoom();
+  return { left: r.left+PAD*z, top: r.top+PAD*z, right: r.left+(PAD+STAGE_W)*z, bottom: r.top+(PAD+STAGE_H)*z };
+}
+function isOverStage(cx,cy) {
+  const r=stageInner(); if(!r) return false;
+  return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom;
+}
+function screenToLocal(cx,cy) {
+  const svg=document.querySelector('.stage-svg');
+  const r=svg.getBoundingClientRect();
+  const z=zoom();
+  return {
+    x: Math.max(DR, Math.min(STAGE_W-DR, (cx-r.left)/z - PAD)),
+    y: Math.max(DR, Math.min(STAGE_H-DR, (cy-r.top)/z  - PAD)),
+  };
+}
+
+/* ── PERSISTENCE ───────────────────────────────────────────── */
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(S)); setSaved(true); toast('Saved ✓'); }
+  catch(e){ toast('Save failed — use Backup!'); }
+}
+function loadState() {
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){ const p=JSON.parse(raw); if(p&&p.dancers&&p.songs){S=p;return;} }
+  } catch(e){}
+  S=defaultState();
+}
+function setSaved(v) {
+  document.getElementById('save-dot').className='dot '+(v?'saved':'unsaved');
+  document.getElementById('save-txt').textContent=v?'Saved':'Unsaved';
+}
+function markUnsaved() { setSaved(false); }
+
+let autoSaveTimer=null;
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer=setTimeout(saveState,5*60*1000);
+}
+window.addEventListener('beforeunload',()=>{ saveState(); });
+
+/* ── HISTORY ───────────────────────────────────────────────── */
+let changesSinceBackup=0;
+function snapshot() {
+  U.history.push(JSON.stringify(S));
+  if(U.history.length>6) U.history.shift();
+  U.future=[];
+  refreshUndoRedo();
+  changesSinceBackup++;
+  if(changesSinceBackup>=10) showBanner();
+}
+function undo() {
+  if(U.history.length<2) return;
+  U.future.push(U.history.pop());
+  S=JSON.parse(U.history[U.history.length-1]);
+  markUnsaved(); render(); refreshUndoRedo();
+}
+function redo() {
+  if(!U.future.length) return;
+  const n=U.future.pop(); U.history.push(n);
+  S=JSON.parse(n);
+  markUnsaved(); render(); refreshUndoRedo();
+}
+function refreshUndoRedo() {
+  document.getElementById('btn-undo').disabled=U.history.length<2;
+  document.getElementById('btn-redo').disabled=!U.future.length;
+}
+
+/* ── BACKUP ────────────────────────────────────────────────── */
+function exportBackup() {
+  const data=JSON.stringify({version:2,exported:new Date().toISOString(),state:S},null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const d=new Date();
+  a.download=`choreo-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  changesSinceBackup=0; hideBanner(); toast('Backup saved ✓');
+}
+function importBackup() { document.getElementById('file-input').click(); }
+function handleFileImport(e) {
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try {
+      const parsed=JSON.parse(ev.target.result);
+      const restored=parsed.state||parsed;
+      if(!restored.dancers||!restored.songs){toast('Invalid backup');return;}
+      if(!confirm('Restore from backup? This replaces current data.')) return;
+      S=restored;
+      if(!S.activeSongId&&S.songs[0]) S.activeSongId=S.songs[0].id;
+      const song=getSong();
+      if(!S.activeFormId&&song?.formations[0]) S.activeFormId=song.formations[0].id;
+      saveState(); snapshot(); render(); toast('Restored ✓');
+    } catch(err){ toast('Could not read file'); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+function showBanner() {
+  if(document.getElementById('backup-banner')) return;
+  const b=document.createElement('div');
+  b.id='backup-banner';
+  b.innerHTML=`⚠️ ${changesSinceBackup} changes without backup!
+    <button id="banner-backup">📦 Backup Now</button>
+    <button onclick="hideBanner()" style="background:transparent;color:#fff;border:1.5px solid #fff;padding:6px 12px;font-family:inherit;font-size:11px;cursor:pointer;">Dismiss</button>`;
+  document.body.appendChild(b);
+  document.getElementById('banner-backup').addEventListener('click',exportBackup);
+}
+function hideBanner() { document.getElementById('backup-banner')?.remove(); }
+function checkLocalStorage() {
+  try { localStorage.setItem('__t__','1'); localStorage.removeItem('__t__'); }
+  catch(e) {
+    const b=document.createElement('div');
+    b.id='backup-banner';
+    b.innerHTML=`⚠️ Storage disabled — use 📦 Backup to save your work!
+      <button onclick="hideBanner()" style="background:transparent;color:#fff;border:1.5px solid #fff;padding:6px 12px;font-family:inherit;font-size:11px;cursor:pointer;">Got it</button>`;
+    document.body.appendChild(b);
+  }
+}
+
+/* ── PANEL SYSTEM ──────────────────────────────────────────── */
+let activePanel=null;
+
+function openPanel(side) {
+  closePanel();
+  activePanel=side;
+  document.getElementById('panel-overlay').classList.add('show');
+  document.getElementById(side==='left'?'panel-left':'panel-right').classList.add('open');
+  if(side==='left') renderLeftPanel();
+  if(side==='right') renderRoster();
+}
+function closePanel() {
+  if(!activePanel) return;
+  document.getElementById('panel-overlay').classList.remove('show');
+  document.getElementById('panel-left').classList.remove('open');
+  document.getElementById('panel-right').classList.remove('open');
+  activePanel=null;
+}
+
+/* Left panel toggles between songs and formations */
+let leftMode='songs'; // 'songs' | 'formations'
+
+function renderLeftPanel() {
+  const title=document.getElementById('panel-left-title');
+  const list=document.getElementById('panel-left-list');
+  const addBtn=document.getElementById('panel-left-add');
+  list.innerHTML='';
+
+  if(leftMode==='songs') {
+    title.textContent='Songs';
+    addBtn.textContent='+ Add Song';
+    addBtn.disabled=S.songs.length>=MAX_SONGS;
+    addBtn.onclick=()=>{ addSong(); renderLeftPanel(); };
+
+    // Formation link at top
+    const flink=document.createElement('button');
+    flink.className='btn';
+    flink.style.cssText='width:100%;margin-bottom:6px;height:42px;';
+    flink.textContent='→ Formations of selected song';
+    flink.addEventListener('click',()=>{ leftMode='formations'; renderLeftPanel(); });
+    list.appendChild(flink);
+
+    S.songs.forEach(song=>{
+      const div=document.createElement('div');
+      div.className='list-item'+(song.id===S.activeSongId?' active':'');
+      div.innerHTML=`<input type="text" value="${escape(song.name)}"/><button class="del-btn">✕</button>`;
+      div.addEventListener('click',e=>{ if(e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON') { selectSong(song.id); renderLeftPanel(); } });
+      div.querySelector('input').addEventListener('click',e=>e.stopPropagation());
+      div.querySelector('input').addEventListener('change',e=>{ song.name=e.target.value||'Untitled'; snapshot(); markUnsaved(); });
+      div.querySelector('.del-btn').addEventListener('click',e=>{ e.stopPropagation(); deleteSong(song.id); renderLeftPanel(); });
+      list.appendChild(div);
+    });
+
+  } else {
+    // formations mode
+    const song=getSong();
+    title.textContent=(song?.name||'Song')+' — Formations';
+    addBtn.textContent='+ Add Formation';
+    addBtn.disabled=!song||song.formations.length>=MAX_FORMS;
+    addBtn.onclick=()=>{ addForm(); renderLeftPanel(); };
+
+    // Back link
+    const back=document.createElement('button');
+    back.className='btn';
+    back.style.cssText='width:100%;margin-bottom:6px;height:42px;';
+    back.textContent='← Back to Songs';
+    back.addEventListener('click',()=>{ leftMode='songs'; renderLeftPanel(); });
+    list.appendChild(back);
+
+    if(!song){
+      list.innerHTML+='<div style="padding:12px;font-size:11px;color:var(--muted)">Select a song first</div>';
+      return;
+    }
+    song.formations.forEach(form=>{
+      const div=document.createElement('div');
+      div.className='list-item'+(form.id===S.activeFormId?' active':'');
+      div.innerHTML=`<input type="text" value="${escape(form.name)}"/><button class="del-btn">✕</button>`;
+      div.addEventListener('click',e=>{ if(e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON') { selectForm(form.id); renderLeftPanel(); renderStageArea(); renderInfo(); } });
+      div.querySelector('input').addEventListener('click',e=>e.stopPropagation());
+      div.querySelector('input').addEventListener('change',e=>{ form.name=e.target.value||'Untitled'; snapshot(); markUnsaved(); renderInfo(); });
+      div.querySelector('.del-btn').addEventListener('click',e=>{ e.stopPropagation(); deleteForm(form.id); renderLeftPanel(); });
+      list.appendChild(div);
+    });
+  }
+}
+
+/* ── RENDER ────────────────────────────────────────────────── */
+function render() {
+  renderRoster();
+  renderStageArea();
+  renderInfo();
+  if(activePanel==='left') renderLeftPanel();
+}
+
+function renderRoster() {
+  const grid=document.getElementById('roster-grid');
+  grid.innerHTML='';
+  const form=getForm();
+  S.dancers.forEach(dancer=>{
+    const onStage=!!(form&&form.positions[dancer.id]);
+    const col=onStage?dancer.color:'var(--gray-d)';
+    const card=document.createElement('div');
+    card.className='r-card'+(onStage?' on-stage':'');
+    card.dataset.did=dancer.id;
+
+    const svg=dancerSvg(dancer,col,36);
+    card.innerHTML=`
+      <div class="r-color-dot" style="background:${dancer.color}"></div>
+      ${svg}
+      <input class="r-name" type="text" value="${escape(dancer.name)}"/>
+    `;
+
+    card.querySelector('.r-name').addEventListener('change',e=>{ updateDancerName(dancer.id,e.target.value); });
+    card.querySelector('.r-name').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+    card.querySelector('.r-color-dot').addEventListener('click',e=>{ e.stopPropagation(); if(!dancer.isTriangle) openColorPicker(dancer.id,e.target); });
+
+    // Tap to place on stage (if not already on stage)
+    if(!onStage) {
+      card.addEventListener('touchstart',e=>{
+        if(e.target.tagName==='INPUT') return;
+        if(e.target.classList.contains('r-color-dot')) return;
+        e.preventDefault();
+        startRosterTouch(e,dancer.id);
+      },{passive:false});
+    }
+    grid.appendChild(card);
+  });
+}
+
+function dancerSvg(dancer,fill,size) {
+  const r=size/2-2, cx=size/2, cy=size/2;
+  if(dancer.isTriangle){
+    const pts=`${cx},${cy-r} ${cx+r*.9},${cy+r*.7} ${cx-r*.9},${cy+r*.7}`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><polygon points="${pts}" fill="${fill}" class="d-triangle"/><text x="${cx}" y="${cy+4}" class="d-text" style="font-size:${size*.3}px">${escape(dancer.initials)}</text></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" class="d-circle"/><text x="${cx}" y="${cy}" class="d-text" style="font-size:${size*.3}px">${escape(dancer.initials)}</text></svg>`;
+}
+
+/* ── STAGE RENDERING ─────────────────────────────────────────── */
+function renderStageArea() {
+  const container=document.getElementById('stage-container');
+  container.innerHTML='';
+
+  if(U.splitMode){
+    container.classList.add('split');
+    const formA=getForm();
+    const song=getSong();
+    const formB=song?.formations.find(f=>f.id===U.splitFormId)||getPrevForm();
+    container.appendChild(makeSplitPane(formA,(formA?.name||'Current')+' (current)',true));
+    container.appendChild(makeSplitPane(formB,formB?formB.name:'— no comparison —',false));
+  } else {
+    container.classList.remove('split');
+    const wrap=document.createElement('div');
+    wrap.className='stage-svg-wrap';
+    wrap.appendChild(buildStageSvg(getForm(),true,null));
+    container.appendChild(wrap);
+  }
+}
+
+function makeSplitPane(form,label,interactive) {
+  const pane=document.createElement('div');
+  pane.className='split-pane';
+  const lbl=document.createElement('div');
+  lbl.className='split-label';
+  lbl.textContent=label;
+  const wrap=document.createElement('div');
+  wrap.className='stage-svg-wrap';
+  wrap.appendChild(buildStageSvg(form,interactive,null));
+  pane.appendChild(lbl); pane.appendChild(wrap);
+  return pane;
+}
+
+function buildStageSvg(form,interactive,animPos) {
+  const z=zoom();
+  const vW=(STAGE_W+PAD*2)*z, vH=(STAGE_H+PAD*2)*z;
+
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','stage-svg');
+  svg.setAttribute('viewBox',`0 0 ${vW} ${vH}`);
+  svg.style.width=vW+'px'; svg.style.height=vH+'px';
+  svg.style.maxWidth='100%'; svg.style.maxHeight='100%';
+  svg.style.touchAction='none';
+
+  // Stage rect
+  const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  rect.setAttribute('x',PAD*z); rect.setAttribute('y',PAD*z);
+  rect.setAttribute('width',STAGE_W*z); rect.setAttribute('height',STAGE_H*z);
+  rect.setAttribute('class','stage-bg');
+  svg.appendChild(rect);
+
+  // Audience
+  const lineY=(PAD+STAGE_H+14)*z;
+  const al=document.createElementNS('http://www.w3.org/2000/svg','line');
+  al.setAttribute('x1',PAD*z); al.setAttribute('y1',lineY);
+  al.setAttribute('x2',(PAD+STAGE_W)*z); al.setAttribute('y2',lineY);
+  al.setAttribute('class','audience-line'); svg.appendChild(al);
+  const at=document.createElementNS('http://www.w3.org/2000/svg','text');
+  at.setAttribute('x',(PAD+STAGE_W/2)*z); at.setAttribute('y',(PAD+STAGE_H+30)*z);
+  at.setAttribute('class','audience-text'); at.style.fontSize=(11*z)+'px';
+  at.textContent='A U D I E N C E'; svg.appendChild(at);
+
+  if(!form) return svg;
+
+  const positions=animPos||form.positions;
+  const prev=interactive?getPrevForm():null;
+
+  // Transition lines
+  if(U.showTrans&&interactive&&prev&&!animPos){
+    Object.entries(form.positions).forEach(([did,pos])=>{
+      const prevPos=prev.positions[did]; if(!prevPos) return;
+      const dancer=S.dancers.find(d=>d.id===did); if(!dancer) return;
+      const x1=(PAD+prevPos.x)*z, y1=(PAD+prevPos.y)*z;
+      const x2=(PAD+pos.x)*z,     y2=(PAD+pos.y)*z;
+      if(Math.hypot(x2-x1,y2-y1)<4) return;
+      const isCurved=U.curvedLines.has(did+'|'+S.activeFormId);
+      const stroke=darken(dancer.color,.25);
+
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('class','t-line'+(isCurved?' curved':''));
+      path.setAttribute('stroke',stroke);
+
+      let angle;
+      if(isCurved){
+        const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),off=len*.35;
+        const cx=mx-(dy/len)*off, cy=my+(dx/len)*off;
+        path.setAttribute('d',`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`);
+        angle=Math.atan2(y2-cy,x2-cx);
+      } else {
+        path.setAttribute('d',`M${x1},${y1} L${x2},${y2}`);
+        angle=Math.atan2(y2-y1,x2-x1);
+      }
+
+      // Long-press on line to toggle curve
+      let lpt=null;
+      path.addEventListener('touchstart',e=>{
+        e.stopPropagation();
+        lpt=setTimeout(()=>{
+          const key=did+'|'+S.activeFormId;
+          if(U.curvedLines.has(key)) U.curvedLines.delete(key); else U.curvedLines.add(key);
+          renderStageArea();
+        },LONG_PRESS_MS);
+      },{passive:true});
+      path.addEventListener('touchend',()=>{ clearTimeout(lpt); lpt=null; },{passive:true});
+      svg.appendChild(path);
+
+      // Arrow
+      const al=8*z;
+      const a1x=x2-al*Math.cos(angle-.4), a1y=y2-al*Math.sin(angle-.4);
+      const a2x=x2-al*Math.cos(angle+.4), a2y=y2-al*Math.sin(angle+.4);
+      const arrow=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      arrow.setAttribute('points',`${a1x},${a1y} ${x2},${y2} ${a2x},${a2y}`);
+      arrow.setAttribute('class','t-arrow'); arrow.setAttribute('stroke',stroke);
+      arrow.style.pointerEvents='none'; svg.appendChild(arrow);
+    });
+  }
+
+  // Dancers
+  Object.entries(positions).forEach(([did,pos])=>{
+    if(!pos) return;
+    const dancer=S.dancers.find(d=>d.id===did); if(!dancer) return;
+    const sx=(PAD+pos.x)*z, sy=(PAD+pos.y)*z, r=DR*z;
+    let warning=false;
+    if(prev&&prev.positions[did]&&!animPos) warning=dist(pos,prev.positions[did])>LONG_DIST;
+
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.dataset.did=did;
+    g.style.touchAction='none';
+
+    if(dancer.isTriangle){
+      const pts=`${sx},${sy-r} ${sx+r*.92},${sy+r*.72} ${sx-r*.92},${sy+r*.72}`;
+      const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      poly.setAttribute('points',pts); poly.setAttribute('fill',dancer.color);
+      poly.setAttribute('class','d-triangle'); g.appendChild(poly);
+    } else {
+      const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      circle.setAttribute('cx',sx); circle.setAttribute('cy',sy); circle.setAttribute('r',r);
+      circle.setAttribute('fill',dancer.color); circle.setAttribute('class','d-circle');
+      g.appendChild(circle);
+    }
+
+    const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',sx); txt.setAttribute('y',dancer.isTriangle?sy+r*.2:sy);
+    txt.setAttribute('class','d-text'+(warning?' warn':'')); txt.style.fontSize=(12*z)+'px';
+    if(warning) txt.setAttribute('fill',TRI_COLOR);
+    txt.textContent=dancer.initials; g.appendChild(txt);
+
+    if(interactive){
+      // Touch start on stage dancer
+      g.addEventListener('touchstart',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        startStageTouchDrag(e,did);
+      },{passive:false});
+    }
+    svg.appendChild(g);
+  });
+
+  return svg;
+}
+
+/* ── TOUCH: ROSTER → STAGE ──────────────────────────────────── */
+const ghost=document.getElementById('drag-ghost');
+let rosterDragId=null;
+
+function startRosterTouch(e,did) {
+  rosterDragId=did;
+  const t=e.touches[0];
+  const dancer=S.dancers.find(d=>d.id===did);
+  ghost.innerHTML=dancerSvg(dancer,dancer.color,44);
+  ghost.style.display='block';
+  moveGhost(t.clientX,t.clientY);
+
+  document.addEventListener('touchmove',onRosterTouchMove,{passive:false});
+  document.addEventListener('touchend', onRosterTouchEnd,{passive:true});
+}
+function onRosterTouchMove(e) {
+  e.preventDefault();
+  if(!rosterDragId) return;
+  const t=e.touches[0];
+  moveGhost(t.clientX,t.clientY);
+}
+function onRosterTouchEnd(e) {
+  document.removeEventListener('touchmove',onRosterTouchMove);
+  document.removeEventListener('touchend', onRosterTouchEnd);
+  ghost.style.display='none';
+  if(!rosterDragId) return;
+  const did=rosterDragId; rosterDragId=null;
+  const t=e.changedTouches[0];
+  if(!isOverStage(t.clientX,t.clientY)) return;
+  const form=getForm(); if(!form) return;
+  form.positions[did]=screenToLocal(t.clientX,t.clientY);
+  // Close roster panel after placing
+  closePanel();
+  snapshot(); markUnsaved(); scheduleAutoSave();
+  render();
+}
+function moveGhost(cx,cy) {
+  ghost.style.left=cx+'px'; ghost.style.top=cy+'px';
+}
+
+/* ── TOUCH: STAGE DRAG + LONG PRESS ────────────────────────── */
+let stageTouchDid=null, stageTouchMoved=false, stageTouchStart=null;
+
+function startStageTouchDrag(e,did) {
+  stageTouchDid=did;
+  stageTouchMoved=false;
+  const t=e.touches[0];
+  stageTouchStart={x:t.clientX,y:t.clientY};
+
+  // Long press timer
+  U.longPressTimer=setTimeout(()=>{
+    if(!stageTouchMoved) {
+      // Show ripple
+      showRipple(stageTouchStart.x,stageTouchStart.y);
+      openDancerMenu(stageTouchStart.x,stageTouchStart.y,did);
+      stageTouchDid=null;
+    }
+  },LONG_PRESS_MS);
+
+  document.addEventListener('touchmove',onStageTouchMove,{passive:false});
+  document.addEventListener('touchend', onStageTouchEnd, {passive:true});
+}
+function onStageTouchMove(e) {
+  if(!stageTouchDid) return;
+  e.preventDefault();
+  const t=e.touches[0];
+  const dx=t.clientX-stageTouchStart.x, dy=t.clientY-stageTouchStart.y;
+  if(Math.hypot(dx,dy)>8) {
+    stageTouchMoved=true;
+    clearTimeout(U.longPressTimer);
+  }
+  if(!stageTouchMoved) return;
+  const form=getForm(); if(!form) return;
+  form.positions[stageTouchDid]=screenToLocal(t.clientX,t.clientY);
+  renderStageArea();
+}
+function onStageTouchEnd(e) {
+  clearTimeout(U.longPressTimer);
+  document.removeEventListener('touchmove',onStageTouchMove);
+  document.removeEventListener('touchend', onStageTouchEnd);
+  if(!stageTouchDid) return;
+  const did=stageTouchDid; stageTouchDid=null;
+  if(!stageTouchMoved) return;
+  const t=e.changedTouches[0];
+  const form=getForm();
+  if(form){
+    if(!isOverStage(t.clientX,t.clientY)) {
+      delete form.positions[did];
+    }
+    snapshot(); markUnsaved(); scheduleAutoSave();
+  }
+  render();
+}
+
+function showRipple(x,y) {
+  const r=document.createElement('div');
+  r.className='ripple'; r.style.left=x+'px'; r.style.top=y+'px';
+  document.body.appendChild(r);
+  setTimeout(()=>r.remove(),600);
+}
+
+/* ── DANCER CONTEXT MENU (long press) ──────────────────────── */
+let ctxEl=null;
+function closeCtx() { ctxEl?.remove(); ctxEl=null; }
+
+function openDancerMenu(x,y,did) {
+  closeCtx();
+  const dancer=S.dancers.find(d=>d.id===did); if(!dancer) return;
+
+  const menu=document.createElement('div');
+  menu.className='ctx-menu';
+
+  // Position — keep on screen
+  const menuW=200, menuH=180;
+  const left=Math.min(x,window.innerWidth-menuW-10);
+  const top =Math.min(y,window.innerHeight-menuH-10);
+  menu.style.left=left+'px'; menu.style.top=top+'px';
+
+  menu.innerHTML=`
+    <div class="ctx-label">${escape(dancer.name)}</div>
+    <div class="ctx-item" data-a="rename">✏️ Edit name</div>
+    ${!dancer.isTriangle?'<div class="ctx-item" data-a="color">🎨 Change color</div>':''}
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" data-a="remove">🚫 Send to sideline</div>
+  `;
+  menu.addEventListener('touchstart',e=>{
+    const a=e.target.closest('[data-a]')?.dataset?.a;
+    if(!a) return;
+    e.preventDefault(); closeCtx();
+    if(a==='rename') openNameEditor(left,top,did);
+    if(a==='color')  { const dot=document.querySelector(`.r-card[data-did="${did}"] .r-color-dot`); if(dot) openColorPicker(did,dot); }
+    if(a==='remove') { const f=getForm(); if(f){ delete f.positions[did]; snapshot(); markUnsaved(); render(); } }
+  },{passive:false});
+
+  document.body.appendChild(menu);
+  ctxEl=menu;
+  setTimeout(()=>document.addEventListener('touchstart',closeCtx,{once:true,passive:true}),100);
+}
+
+/* ── NAME EDITOR ───────────────────────────────────────────── */
+let nameEdEl=null;
+function closeNameEd() { nameEdEl?.remove(); nameEdEl=null; }
+
+function openNameEditor(x,y,did) {
+  closeNameEd();
+  const dancer=S.dancers.find(d=>d.id===did); if(!dancer) return;
+  const box=document.createElement('div');
+  box.className='name-editor';
+  const left=Math.min(x,window.innerWidth-340);
+  const top =Math.min(y,window.innerHeight-160);
+  box.style.left=left+'px'; box.style.top=top+'px';
+  box.innerHTML=`
+    <label>Dancer Name</label>
+    <input type="text" value="${escape(dancer.name)}" id="ned-input" autocorrect="off" autocapitalize="words"/>
+    <div class="row">
+      <button class="btn" id="ned-cancel">Cancel</button>
+      <button class="btn on" id="ned-ok">Apply</button>
+    </div>
+  `;
+  const input=box.querySelector('#ned-input');
+  box.querySelector('#ned-cancel').addEventListener('click',closeNameEd);
+  box.querySelector('#ned-ok').addEventListener('click',()=>{ updateDancerName(did,input.value); closeNameEd(); });
+  input.addEventListener('keydown',ev=>{
+    if(ev.key==='Enter'){ updateDancerName(did,input.value); closeNameEd(); }
+    if(ev.key==='Escape') closeNameEd();
+    ev.stopPropagation();
+  });
+  document.body.appendChild(box);
+  nameEdEl=box;
+  setTimeout(()=>{ input.focus(); input.select(); },100);
+}
+
+function updateDancerName(did,name) {
+  const dancer=S.dancers.find(d=>d.id===did); if(!dancer) return;
+  name=(name||'').trim()||dancer.name;
+  dancer.name=name;
+  dancer.initials=name.replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||name.charAt(0).toUpperCase();
+  snapshot(); markUnsaved(); render();
+}
+
+/* ── COLOR PICKER ──────────────────────────────────────────── */
+let cpopEl=null;
+function closeCPop() { cpopEl?.remove(); cpopEl=null; }
+
+function openColorPicker(did,anchor) {
+  closeCPop();
+  const dancer=S.dancers.find(d=>d.id===did);
+  if(!dancer||dancer.isTriangle) return;
+  const pop=document.createElement('div');
+  pop.className='cpop';
+  const ar=anchor.getBoundingClientRect();
+  pop.style.left=Math.min(ar.left,window.innerWidth-190)+'px';
+  pop.style.top=Math.min(ar.bottom+4,window.innerHeight-160)+'px';
+  PASTEL.forEach(col=>{
+    const sw=document.createElement('div');
+    sw.className='cswatch'; sw.style.background=col;
+    sw.addEventListener('click',e=>{ e.stopPropagation(); dancer.color=col; snapshot(); markUnsaved(); render(); closeCPop(); });
+    pop.appendChild(sw);
+  });
+  document.body.appendChild(pop); cpopEl=pop;
+  setTimeout(()=>document.addEventListener('touchstart',closeCPop,{once:true,passive:true}),0);
+}
+
+/* ── SONG/FORMATION ACTIONS ─────────────────────────────────── */
+function selectSong(id) {
+  if(S.activeSongId===id) return;
+  S.activeSongId=id;
+  const song=getSong();
+  S.activeFormId=song?.formations[0]?.id||null;
+  snapshot(); markUnsaved(); render();
+}
+function addSong() {
+  if(S.songs.length>=MAX_SONGS) return;
+  const s=mkSong('Song '+(S.songs.length+1));
+  S.songs.push(s); S.activeSongId=s.id; S.activeFormId=s.formations[0].id;
+  snapshot(); markUnsaved(); render();
+}
+function deleteSong(id) {
+  if(S.songs.length<=1){toast('Need at least 1 song');return;}
+  if(!confirm('Delete this song?')) return;
+  S.songs=S.songs.filter(s=>s.id!==id);
+  if(S.activeSongId===id){ S.activeSongId=S.songs[0].id; S.activeFormId=S.songs[0].formations[0]?.id||null; }
+  snapshot(); markUnsaved(); render();
+}
+function selectForm(id) { S.activeFormId=id; snapshot(); markUnsaved(); render(); }
+function addForm() {
+  const song=getSong(); if(!song||song.formations.length>=MAX_FORMS) return;
+  const f=mkFormation('Formation '+(song.formations.length+1));
+  song.formations.push(f); S.activeFormId=f.id;
+  snapshot(); markUnsaved(); render();
+}
+function dupForm() {
+  const song=getSong(),curr=getForm();
+  if(!song||!curr||song.formations.length>=MAX_FORMS){
+    if(song?.formations.length>=MAX_FORMS) toast('Max '+MAX_FORMS+' formations');
+    return;
+  }
+  const copy={id:mkId(),name:curr.name+' copy',positions:JSON.parse(JSON.stringify(curr.positions))};
+  const idx=song.formations.findIndex(f=>f.id===curr.id);
+  song.formations.splice(idx+1,0,copy); S.activeFormId=copy.id;
+  snapshot(); markUnsaved(); render(); toast('Duplicated ✓');
+}
+function deleteForm(id) {
+  const song=getSong(); if(!song) return;
+  if(song.formations.length<=1){toast('Need at least 1 formation');return;}
+  if(!confirm('Delete formation?')) return;
+  song.formations=song.formations.filter(f=>f.id!==id);
+  if(S.activeFormId===id) S.activeFormId=song.formations[0].id;
+  snapshot(); markUnsaved(); render();
+}
+function crossSongDuplicate() {
+  const song=getSong(); if(!song){toast('No song selected');return;}
+  const songIdx=S.songs.findIndex(s=>s.id===S.activeSongId);
+  if(songIdx<=0){toast('This is the first song');return;}
+  const prevSong=S.songs[songIdx-1];
+  if(!prevSong.formations.length){toast('Previous song has no formations');return;}
+  const lastForm=prevSong.formations[prevSong.formations.length-1];
+  const firstForm=song.formations[0];
+  if(!confirm(`Copy "${lastForm.name}" (${prevSong.name}) → "${firstForm.name}" (${song.name})?`)) return;
+  firstForm.positions=JSON.parse(JSON.stringify(lastForm.positions));
+  S.activeFormId=firstForm.id;
+  snapshot(); markUnsaved(); render(); toast('Copied ✓');
+}
+
+/* ── NAVIGATION ─────────────────────────────────────────────── */
+function navPrev() {
+  const song=getSong(); if(!song) return;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  if(i>0) selectForm(song.formations[i-1].id);
+}
+function navNext() {
+  const song=getSong(); if(!song) return;
+  const i=song.formations.findIndex(f=>f.id===S.activeFormId);
+  if(i<song.formations.length-1) selectForm(song.formations[i+1].id);
+}
+
+/* ── PLAYBACK ───────────────────────────────────────────────── */
+function togglePlay() { U.playing?stopPlay():startPlay(); }
+function startPlay() {
+  U.playing=true; document.getElementById('btn-play').textContent='⏸';
+  const song=getSong(); if(!song) return;
+  U.playIdx=Math.max(0,song.formations.findIndex(f=>f.id===S.activeFormId));
+  schedulePlayNext(true);
+}
+function stopPlay() {
+  U.playing=false; document.getElementById('btn-play').textContent='▶';
+  clearTimeout(U.playTimer); cancelAnimationFrame(U.animRaf); U.animating=false;
+}
+function schedulePlayNext(immediate) {
+  clearTimeout(U.playTimer);
+  U.playTimer=setTimeout(()=>{
+    if(!U.playing) return;
+    const song=getSong(); if(!song) return;
+    const from=song.formations[U.playIdx];
+    U.playIdx=(U.playIdx+1)%song.formations.length;
+    const to=song.formations[U.playIdx];
+    S.activeFormId=to.id;
+    renderInfo();
+    animateTransition(from.positions,to.positions,()=>{ renderStageArea(); schedulePlayNext(false); });
+  },immediate?50:HOLD_MS/U.speed);
+}
+function animateTransition(fromPos,toPos,onDone) {
+  cancelAnimationFrame(U.animRaf);
+  U.animating=true;
+  const dur=ANIM_MS/U.speed, start=performance.now();
+  const allIds=new Set([...Object.keys(fromPos),...Object.keys(toPos)]);
+  function frame(now) {
+    if(!U.playing){U.animating=false;return;}
+    const t=Math.min(1,(now-start)/dur);
+    const ease=t<.5?2*t*t:-1+(4-2*t)*t;
+    const interp={};
+    allIds.forEach(did=>{
+      const a=fromPos[did],b=toPos[did];
+      if(a&&b) interp[did]={x:a.x+(b.x-a.x)*ease,y:a.y+(b.y-a.y)*ease};
+      else if(b) interp[did]={x:b.x,y:b.y};
+    });
+    const container=document.getElementById('stage-container');
+    const wrap=container.querySelector('.stage-svg-wrap');
+    if(wrap){wrap.innerHTML='';wrap.appendChild(buildStageSvg(getForm(),false,interp));}
+    if(t<1) U.animRaf=requestAnimationFrame(frame);
+    else { U.animating=false; onDone(); }
+  }
+  U.animRaf=requestAnimationFrame(frame);
+}
+function setSpeed(s) {
+  U.speed=s;
+  document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',parseFloat(b.dataset.s)===s));
+}
+
+/* ── INFO ────────────────────────────────────────────────────── */
+function renderInfo() {
+  const song=getSong(),form=getForm();
+  const el=document.getElementById('form-info');
+  if(!song||!form){el.textContent='';return;}
+  const idx=song.formations.findIndex(f=>f.id===form.id)+1;
+  const n=Object.keys(form.positions).length;
+  el.textContent=`${song.name} · ${form.name} (${idx}/${song.formations.length}) · ${n}/16`;
+}
+
+/* ── SHARE ───────────────────────────────────────────────────── */
+function openShareModal() {
+  const bg=document.createElement('div');
+  bg.className='modal-bg';
+  bg.innerHTML=`
+    <div class="modal">
+      <h2>Share Planner</h2>
+      <p>Download a standalone HTML file — works offline in any browser.</p>
+      <div class="modal-opts">
+        <div class="modal-opt on" data-v="full"><strong>With my data</strong><span>All songs and formations included.</span></div>
+        <div class="modal-opt" data-v="empty"><strong>Empty version</strong><span>Clean planner for your colleague.</span></div>
+      </div>
+      <div class="modal-row">
+        <button class="btn" id="m-cancel">Cancel</button>
+        <button class="btn acc" id="m-dl">↓ Download</button>
+      </div>
+    </div>
+  `;
+  let chosen='full';
+  bg.querySelectorAll('.modal-opt').forEach(opt=>{
+    opt.addEventListener('click',()=>{ bg.querySelectorAll('.modal-opt').forEach(o=>o.classList.remove('on')); opt.classList.add('on'); chosen=opt.dataset.v; });
+  });
+  bg.querySelector('#m-cancel').addEventListener('click',()=>bg.remove());
+  bg.querySelector('#m-dl').addEventListener('click',()=>{ doDownload(chosen); bg.remove(); });
+  document.body.appendChild(bg);
+}
+function doDownload(mode) {
+  let html=document.documentElement.outerHTML;
+  const inject=mode==='full'
+    ?`<script>try{localStorage.setItem('${STORAGE_KEY}',${JSON.stringify(JSON.stringify(S))});}catch(e){}<\/script>`
+    :`<script>try{localStorage.removeItem('${STORAGE_KEY}');}catch(e){}<\/script>`;
+  html=html.replace('</body>',inject+'</body>');
+  const blob=new Blob(['<!DOCTYPE html>\n'+html],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='choreography-ipad-'+(mode==='full'?'with-data':'empty')+'.html';
+  a.click(); URL.revokeObjectURL(a.href); toast('Downloaded ✓');
+}
+
+/* ── TOAST ───────────────────────────────────────────────────── */
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),3000);
+}
+
+/* ── KEYBOARD SUPPORT (physical keyboard) ───────────────────── */
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey){e.preventDefault();undo();}
+  else if((e.ctrlKey||e.metaKey)&&(e.key==='y'||(e.key==='z'&&e.shiftKey))){e.preventDefault();redo();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveState();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='d'){e.preventDefault();dupForm();}
+  else if(e.key==='ArrowRight') navNext();
+  else if(e.key==='ArrowLeft')  navPrev();
+  else if(e.key===' '){e.preventDefault();togglePlay();}
+});
+
+/* ── INIT ────────────────────────────────────────────────────── */
+function init() {
+  checkLocalStorage();
+  loadState();
+  if(!S.activeSongId&&S.songs[0]) S.activeSongId=S.songs[0].id;
+  const song=getSong();
+  if(!S.activeFormId&&song?.formations[0]) S.activeFormId=song.formations[0].id;
+
+  // Button bindings
+  document.getElementById('btn-songs').addEventListener('click',()=>{ leftMode='songs'; openPanel('left'); });
+  document.getElementById('btn-roster').addEventListener('click',()=>openPanel('right'));
+  document.getElementById('panel-left-close').addEventListener('click',closePanel);
+  document.getElementById('panel-right-close').addEventListener('click',closePanel);
+  document.getElementById('panel-overlay').addEventListener('click',closePanel);
+
+  document.getElementById('btn-undo').addEventListener('click',undo);
+  document.getElementById('btn-redo').addEventListener('click',redo);
+  document.getElementById('btn-dup').addEventListener('click',dupForm);
+  document.getElementById('btn-xsong').addEventListener('click',crossSongDuplicate);
+  document.getElementById('btn-split').addEventListener('click',()=>{
+    U.splitMode=!U.splitMode;
+    if(U.splitMode&&!U.splitFormId){ const p=getPrevForm(); if(p) U.splitFormId=p.id; }
+    document.getElementById('btn-split').classList.toggle('on',U.splitMode);
+    renderStageArea();
+  });
+  document.getElementById('btn-trans').addEventListener('click',()=>{
+    U.showTrans=!U.showTrans;
+    document.getElementById('btn-trans').classList.toggle('on',U.showTrans);
+    renderStageArea();
+  });
+  document.getElementById('btn-backup').addEventListener('click',exportBackup);
+  document.getElementById('btn-import').addEventListener('click',importBackup);
+  document.getElementById('file-input').addEventListener('change',handleFileImport);
+  document.getElementById('btn-save').addEventListener('click',saveState);
+  document.getElementById('btn-share').addEventListener('click',openShareModal);
+  document.getElementById('btn-play').addEventListener('click',togglePlay);
+  document.getElementById('btn-prev').addEventListener('click',navPrev);
+  document.getElementById('btn-next').addEventListener('click',navNext);
+  document.querySelectorAll('.spd').forEach(b=>b.addEventListener('click',()=>setSpeed(parseFloat(b.dataset.s))));
+
+  // Prevent default touch behaviors on stage
+  document.getElementById('stage-container').addEventListener('touchstart',e=>{
+    if(e.target.closest('g')) return; // dancer handles it
+    // tapped empty stage — close any menus
+    closeCtx(); closeNameEd(); closeCPop();
+  },{passive:true});
+
+  snapshot();
+  changesSinceBackup=0;
+  refreshUndoRedo();
+  render();
+  setSaved(true);
+}
+
+init();
+</script>
+</body>
+</html>
